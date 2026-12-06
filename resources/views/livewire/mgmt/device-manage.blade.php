@@ -369,7 +369,7 @@
                 <div class="col-lg-6"><div class="card h-100 mb-0"><div class="card-body">
                     <h6 class="mb-2">{{ __('mgmt.pull_file') }}</h6>
                     <input class="form-control form-control-sm" wire:model="pullPath" placeholder="{{ $device->platform() === 'windows' ? 'C:\\Windows\\Logs\\CBS\\CBS.log' : '/var/log/syslog' }}">
-                    <div class="d-flex gap-2 mt-2 align-items-center"><label class="fs-13 text-nowrap">{{ __('mgmt.max_mb') }}</label><input type="number" min="1" max="100" class="form-control form-control-sm" style="max-width:90px" wire:model="pullMaxMb">
+                    <div class="d-flex gap-2 mt-2 align-items-center"><label class="fs-13 text-nowrap">{{ __('mgmt.max_mb') }}</label><input type="number" min="1" max="32" class="form-control form-control-sm" style="max-width:90px" wire:model="pullMaxMb">
                         <button class="btn btn-sm btn-primary" wire:click="pullFile"><i class="ri-download-2-line me-1"></i>{{ __('mgmt.pull') }}</button></div>
                     <div class="form-text">{{ __('mgmt.pull_hint') }}</div>
                 </div></div></div>

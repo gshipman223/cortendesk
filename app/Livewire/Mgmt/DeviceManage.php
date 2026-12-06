@@ -361,7 +361,7 @@ class DeviceManage extends Component
     {
         $this->issue($this->device(), 'file.pull', [
             'path' => trim($this->pullPath),
-            'max_bytes' => max(1, min(100, $this->pullMaxMb)) * 1024 * 1024,
+            'max_bytes' => max(1, min(32, $this->pullMaxMb)) * 1024 * 1024, // nginx client_max_body_size 32m (PROTOCOL-NOTES)
         ]);
     }
 
