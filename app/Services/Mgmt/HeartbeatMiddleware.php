@@ -19,11 +19,12 @@ use Symfony\Component\HttpFoundation\Response;
  * makes (exists, not recycled, uuid pinned with the identical rule) plus
  * approved and a non-empty uuid. The response is left untouched — same
  * object, same bytes — whenever there is nothing to deliver and the device
- * already holds a token (or the enroll hint is off).
+ * already holds a token (or the enroll hint is off), and always when no
+ * signing key is configured.
  */
 class HeartbeatMiddleware
 {
-    public function __construct(private JobService $jobs) {}
+    public function __construct(private JobService $jobs, private Signer $signer) {}
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -61,6 +62,12 @@ class HeartbeatMiddleware
             return $response;
         }
 
+        // No signing key = management cannot deliver anything, so there is
+        // nothing to enrol for: the reply stays stock (also keeps upstream's
+        // heartbeat tests, which run without a key, byte-identical).
+        if (! $this->signer->isConfigured()) {
+            return $response;
+        }
         $enroll = ! TokenService::hasActiveToken($device) && (bool) config('mgmt.heartbeat.enroll_hint', true);
         $jobs = $this->jobs->deliverFor($device, $uuid);
 

@@ -135,7 +135,7 @@ class FleetActions extends Component
         }
 
         $result = app(JobService::class)->createBatch($devices, $action, $params, $user,
-            __('mgmt.action_'.str_replace('.', '_', $action)), trans_choice('mgmt.n_devices', $devices->count()), max(0, $this->canary));
+            \App\Services\Mgmt\Labels::action($action), trans_choice('mgmt.n_devices', $devices->count()), max(0, $this->canary));
         $this->batchUlid = $result['batch']->ulid;
         $skipped = $result['skipped'] ? ' '.__('mgmt.skipped', ['list' => collect($result['skipped'])->map(fn ($r, $id) => "$id: $r")->implode('; ')]) : '';
         $this->ok(__('mgmt.batch_created', ['n' => $result['created']]).$skipped);

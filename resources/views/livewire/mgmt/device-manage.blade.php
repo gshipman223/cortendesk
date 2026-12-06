@@ -167,7 +167,7 @@
         @include('livewire.mgmt.partials.panel-head', ['action' => 'proc.list', 'job' => $panelJob, 'pending' => $pending])
         @if ($panelJob)
             @php $rows = collect($panelJob->result['processes'] ?? [])->filter(fn ($p) => $procFilter === '' || str_contains(mb_strtolower(($p['name'] ?? '').' '.($p['user'] ?? '')), mb_strtolower($procFilter)))->sortByDesc('cpu')->take(300); @endphp
-            <div class="card"><div class="rd-toolbar"><input type="search" class="form-control" style="max-width:280px" placeholder="{{ __('mgmt.filter') }}" wire:model.live.debounce.300ms="procFilter"></div>
+            <div class="card"><div class="rd-toolbar"><input type="search" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" class="form-control" style="max-width:280px" placeholder="{{ \App\Support\SearchHint::placeholder(__('mgmt.filter')) }}" wire:model.live.debounce.300ms="procFilter"></div>
                 <div class="table-responsive"><table class="table table-sm table-hover mb-0 fs-13">
                     <thead><tr><th>PID</th><th>{{ __('mgmt.name') }}</th><th>{{ __('mgmt.user') }}</th><th class="text-end">CPU %</th><th class="text-end">{{ __('mgmt.memory') }}</th><th></th></tr></thead>
                     <tbody>
@@ -188,7 +188,7 @@
         @include('livewire.mgmt.partials.panel-head', ['action' => 'svc.list', 'job' => $panelJob, 'pending' => $pending])
         @if ($panelJob)
             @php $rows = collect($panelJob->result['services'] ?? [])->filter(fn ($s) => $svcFilter === '' || str_contains(mb_strtolower(($s['name'] ?? '').' '.($s['display'] ?? '')), mb_strtolower($svcFilter)))->sortBy('name')->take(500); @endphp
-            <div class="card"><div class="rd-toolbar"><input type="search" class="form-control" style="max-width:280px" placeholder="{{ __('mgmt.filter') }}" wire:model.live.debounce.300ms="svcFilter"></div>
+            <div class="card"><div class="rd-toolbar"><input type="search" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" class="form-control" style="max-width:280px" placeholder="{{ \App\Support\SearchHint::placeholder(__('mgmt.filter')) }}" wire:model.live.debounce.300ms="svcFilter"></div>
                 <div class="table-responsive"><table class="table table-sm table-hover mb-0 fs-13">
                     <thead><tr><th>{{ __('mgmt.name') }}</th><th>{{ __('mgmt.display_name') }}</th><th>{{ __('mgmt.state') }}</th><th>{{ __('mgmt.start_type') }}</th><th></th></tr></thead>
                     <tbody>
@@ -200,7 +200,7 @@
                             <td>{{ $s['start'] ?? '' }}</td>
                             <td class="text-end text-nowrap">@if ($can['operate'] && preg_match(\App\Services\Mgmt\Actions::SVC_RE, $s['name'] ?? ''))
                                 @foreach (['start' => 'ri-play-line', 'stop' => 'ri-stop-line', 'restart' => 'ri-restart-line'] as $op => $icon)
-                                    <a href="#" class="ms-1" title="{{ __('mgmt.svc_'.$op) }}" wire:click.prevent="askService(@js($s['name']), '{{ $op }}')"><i class="{{ $icon }}"></i></a>
+                                    <a href="#" class="ms-1" title="{{ \App\Services\Mgmt\Labels::svc($op) }}" wire:click.prevent="askService(@js($s['name']), '{{ $op }}')"><i class="{{ $icon }}"></i></a>
                                 @endforeach
                             @endif</td>
                         </tr>
@@ -283,7 +283,7 @@
         @include('livewire.mgmt.partials.panel-head', ['action' => 'software.list', 'job' => $panelJob, 'pending' => $pending])
         @if ($panelJob)
             @php $rows = collect($panelJob->result['software'] ?? [])->filter(fn ($s) => $swFilter === '' || str_contains(mb_strtolower(($s['name'] ?? '').' '.($s['publisher'] ?? '')), mb_strtolower($swFilter)))->sortBy('name')->take(1000); @endphp
-            <div class="card"><div class="rd-toolbar"><input type="search" class="form-control" style="max-width:280px" placeholder="{{ __('mgmt.filter') }}" wire:model.live.debounce.300ms="swFilter"><span class="text-muted fs-13">{{ trans_choice('mgmt.n_items', $rows->count()) }}</span></div>
+            <div class="card"><div class="rd-toolbar"><input type="search" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" class="form-control" style="max-width:280px" placeholder="{{ \App\Support\SearchHint::placeholder(__('mgmt.filter')) }}" wire:model.live.debounce.300ms="swFilter"><span class="text-muted fs-13">{{ trans_choice('mgmt.n_items', $rows->count()) }}</span></div>
                 <div class="table-responsive"><table class="table table-sm table-hover mb-0 fs-13">
                     <thead><tr><th>{{ __('mgmt.name') }}</th><th>{{ __('mgmt.version') }}</th><th>{{ __('mgmt.publisher') }}</th><th>{{ __('mgmt.source') }}</th></tr></thead>
                     <tbody>@foreach ($rows as $s)<tr><td>{{ $s['name'] ?? '' }}</td><td class="rd-mono">{{ $s['version'] ?? '' }}</td><td>{{ $s['publisher'] ?? '' }}</td><td>{{ $s['source'] ?? '' }}</td></tr>@endforeach</tbody>
@@ -406,7 +406,7 @@
             <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
                 <form wire:submit="submitModal">
                     <div class="modal-header">
-                        <h5 class="modal-title">{{ __('mgmt.modal_'.str_replace('.', '_', $modal)) }} — {{ $device->alias ?: $device->hostname ?: $device->rustdesk_id }}</h5>
+                        <h5 class="modal-title">{{ \App\Services\Mgmt\Labels::modal($modal) }} — {{ $device->alias ?: $device->hostname ?: $device->rustdesk_id }}</h5>
                         <button type="button" class="btn-close" aria-label="{{ __('mgmt.close') }}" wire:click="closeModal"></button>
                     </div>
                     <div class="modal-body">

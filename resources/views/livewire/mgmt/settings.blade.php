@@ -32,7 +32,7 @@
     <div class="card mt-3">
         <div class="card-header"><h5 class="card-title mb-0">{{ __('mgmt.permissions') }}</h5><p class="fs-13 text-muted mb-0">{{ __('mgmt.permissions_hint') }}</p></div>
         <div class="table-responsive"><table class="table table-sm mb-0">
-            <thead><tr><th>{{ __('mgmt.role') }}</th>@foreach (\App\Services\Mgmt\Access::RESOURCES as $r)<th>{{ __('mgmt.resource_'.$r) }}</th>@endforeach</tr></thead>
+            <thead><tr><th>{{ __('mgmt.role') }}</th>@foreach (\App\Services\Mgmt\Access::RESOURCES as $r)<th>{{ \App\Services\Mgmt\Labels::resource($r) }}</th>@endforeach</tr></thead>
             <tbody>
                 <tr class="text-muted"><td>{{ __('mgmt.super_admin') }}</td>@foreach (\App\Services\Mgmt\Access::RESOURCES as $r)<td>{{ __('mgmt.level_admin') }}</td>@endforeach</tr>
                 <tr class="text-muted"><td>{{ __('mgmt.no_role') }}</td>@foreach (\App\Services\Mgmt\Access::RESOURCES as $r)<td>{{ __('mgmt.level_none') }}</td>@endforeach</tr>
@@ -40,7 +40,7 @@
                     <tr wire:key="role{{ $role->id }}"><td>{{ $role->name }}</td>
                         @foreach (\App\Services\Mgmt\Access::RESOURCES as $r)
                             <td><select class="form-select form-select-sm" wire:model="matrix.{{ $role->id }}.{{ $r }}" @disabled(! $superAdmin) aria-label="{{ $role->name }} {{ $r }}">
-                                @foreach (\App\Services\Mgmt\Access::LEVELS as $l)<option value="{{ $l }}">{{ __('mgmt.level_'.$l) }}</option>@endforeach</select></td>
+                                @foreach (\App\Services\Mgmt\Access::LEVELS as $l)<option value="{{ $l }}">{{ \App\Services\Mgmt\Labels::level($l) }}</option>@endforeach</select></td>
                         @endforeach
                     </tr>
                 @endforeach

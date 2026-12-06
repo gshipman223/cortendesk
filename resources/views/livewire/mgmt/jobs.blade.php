@@ -11,7 +11,7 @@
         <div class="card">
             <div class="card-header d-flex flex-wrap gap-2 align-items-center">
                 <h5 class="card-title mb-0 me-auto">{{ $batchModel->label }} <span class="text-muted fs-13">{{ $batchModel->target }} · {{ $batchModel->issuer_name }} · {{ $batchModel->created_at->diffForHumans() }}</span></h5>
-                @if ($batchModel->canary_state)<span class="badge bg-{{ $batchModel->canary_state === 'passed' ? 'success' : ($batchModel->canary_state === 'failed' ? 'danger' : 'warning') }}-subtle text-{{ $batchModel->canary_state === 'passed' ? 'success' : ($batchModel->canary_state === 'failed' ? 'danger' : 'warning') }}">{{ __('mgmt.canary') }}: {{ __('mgmt.canary_'.$batchModel->canary_state) }}</span>@endif
+                @if ($batchModel->canary_state)<span class="badge bg-{{ $batchModel->canary_state === 'passed' ? 'success' : ($batchModel->canary_state === 'failed' ? 'danger' : 'warning') }}-subtle text-{{ $batchModel->canary_state === 'passed' ? 'success' : ($batchModel->canary_state === 'failed' ? 'danger' : 'warning') }}">{{ __('mgmt.canary') }}: {{ \App\Services\Mgmt\Labels::canary($batchModel->canary_state) }}</span>@endif
                 <a href="{{ route('mgmt.jobs') }}" class="btn btn-sm btn-light">{{ __('mgmt.close') }}</a>
             </div>
             <div class="card-body pb-0">
@@ -19,14 +19,14 @@
                     <div class="progress-bar bg-success" style="width: {{ round(($counts['succeeded'] ?? 0) / $total * 100) }}%"></div>
                     <div class="progress-bar bg-danger" style="width: {{ round((($counts['failed'] ?? 0) + ($counts['rejected'] ?? 0) + ($counts['timed_out'] ?? 0)) / $total * 100) }}%"></div>
                 </div>
-                <div class="fs-13 mb-2">@foreach ($counts as $s => $n)<span class="badge bg-{{ $stateTone($s) }}-subtle text-{{ $stateTone($s) }} me-1">{{ __('mgmt.state_'.$s) }}: {{ $n }}</span>@endforeach</div>
+                <div class="fs-13 mb-2">@foreach ($counts as $s => $n)<span class="badge bg-{{ $stateTone($s) }}-subtle text-{{ $stateTone($s) }} me-1">{{ \App\Services\Mgmt\Labels::state($s) }}: {{ $n }}</span>@endforeach</div>
             </div>
             <div class="table-responsive"><table class="table table-sm mb-0 fs-13">
                 <thead><tr><th>{{ __('mgmt.device') }}</th><th>{{ __('mgmt.state') }}</th><th>{{ __('mgmt.progress') }}</th><th class="text-end">{{ __('mgmt.exit') }}</th><th>{{ __('mgmt.output') }}</th><th>{{ __('mgmt.finished') }}</th></tr></thead>
                 <tbody>@foreach ($batchJobs as $j)
                     <tr wire:key="bj{{ $j->id }}">
                         <td><a href="{{ route('devices.show', $j->device_id) }}#manage">{{ $j->device?->alias ?: $j->device?->hostname }}</a> <span class="text-muted">{{ $j->device?->rustdesk_id }}</span>@if ($j->canary)<span class="badge bg-warning-subtle text-warning ms-1">{{ __('mgmt.canary') }}</span>@endif</td>
-                        <td><span class="badge bg-{{ $stateTone($j->state) }}-subtle text-{{ $stateTone($j->state) }}">{{ __('mgmt.state_'.$j->state) }}</span> <span class="text-muted">{{ $j->reason }}</span></td>
+                        <td><span class="badge bg-{{ $stateTone($j->state) }}-subtle text-{{ $stateTone($j->state) }}">{{ \App\Services\Mgmt\Labels::state($j->state) }}</span> <span class="text-muted">{{ $j->reason }}</span></td>
                         <td style="min-width:120px">@if (($j->progress['total'] ?? 0) > 0)<div class="progress" style="height:6px"><div class="progress-bar" style="width: {{ round(($j->progress['done'] ?? 0) / $j->progress['total'] * 100) }}%"></div></div>@elseif ($j->isTerminal()) — @endif</td>
                         <td class="text-end rd-mono">{{ $j->exit_code }}</td>
                         <td class="rd-mono fs-12 text-truncate" style="max-width:360px" title="{{ \Illuminate\Support\Str::limit((string) $j->output, 500) }}">{{ \Illuminate\Support\Str::limit((string) $j->output, 80) }}</td>
@@ -62,7 +62,7 @@
                     <tbody>@forelse ($schedules as $s)
                         <tr wire:key="s{{ $s->id }}" class="{{ $s->enabled ? '' : 'opacity-50' }}">
                             <td>{{ $s->name }}</td><td class="rd-mono">{{ $s->action }}</td>
-                            <td>{{ __('mgmt.freq_'.$s->frequency) }} {{ $s->time }}@if ($s->frequency === 'weekly') ({{ \Illuminate\Support\Carbon::create()->startOfWeek(0)->addDays((int) $s->weekday)->isoFormat('ddd') }})@endif</td>
+                            <td>{{ \App\Services\Mgmt\Labels::freq($s->frequency) }} {{ $s->time }}@if ($s->frequency === 'weekly') ({{ \Illuminate\Support\Carbon::create()->startOfWeek(0)->addDays((int) $s->weekday)->isoFormat('ddd') }})@endif</td>
                             <td>{{ $s->next_run_at?->copy()->setTimezone($tz)->format('D j M H:i') ?? '—' }}</td>
                             <td class="text-end text-nowrap">@if ($isAdmin)
                                 <a href="#" class="rd-iconbtn" wire:click.prevent="toggleSchedule({{ $s->id }})"><i class="{{ $s->enabled ? 'ri-pause-circle-line' : 'ri-play-circle-line' }}"></i></a>
@@ -78,8 +78,8 @@
     <div class="card mt-3">
         <div class="rd-toolbar">
             <h5 class="mb-0 me-auto">{{ __('mgmt.all_jobs') }}</h5>
-            <input type="search" class="form-control" style="max-width:260px" placeholder="{{ __('mgmt.search_jobs') }}" wire:model.live.debounce.300ms="search">
-            <select class="form-select rd-toolbar-narrow" wire:model.live="state" aria-label="{{ __('mgmt.state') }}"><option value="">{{ __('mgmt.all') }}</option>@foreach (array_merge(['queued', 'sent'], \App\Models\MgmtJob::PROGRESS_STATES, \App\Models\MgmtJob::TERMINAL_STATES) as $s)<option value="{{ $s }}">{{ __('mgmt.state_'.$s) }}</option>@endforeach</select>
+            <input type="search" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" class="form-control" style="max-width:260px" placeholder="{{ \App\Support\SearchHint::placeholder(__('mgmt.search_jobs')) }}" wire:model.live.debounce.300ms="search">
+            <select class="form-select rd-toolbar-narrow" wire:model.live="state" aria-label="{{ __('mgmt.state') }}"><option value="">{{ __('mgmt.all') }}</option>@foreach (array_merge(['queued', 'sent'], \App\Models\MgmtJob::PROGRESS_STATES, \App\Models\MgmtJob::TERMINAL_STATES) as $s)<option value="{{ $s }}">{{ \App\Services\Mgmt\Labels::state($s) }}</option>@endforeach</select>
         </div>
         <div class="table-responsive"><table class="table table-sm table-hover mb-0 fs-13">
             <thead><tr><th>{{ __('mgmt.device') }}</th><th>{{ __('mgmt.action') }}</th><th>{{ __('mgmt.state') }}</th><th class="text-end">{{ __('mgmt.exit') }}</th><th>{{ __('mgmt.issuer') }}</th><th>{{ __('mgmt.created') }}</th><th>{{ __('mgmt.job_id') }}</th></tr></thead>
@@ -87,7 +87,7 @@
                 <tr wire:key="fj{{ $j->id }}">
                     <td><a href="{{ route('devices.show', $j->device_id) }}#manage">{{ $j->device?->alias ?: $j->device?->hostname ?: $j->device?->rustdesk_id }}</a></td>
                     <td class="rd-mono">{{ $j->action }}</td>
-                    <td><span class="badge bg-{{ $stateTone($j->state) }}-subtle text-{{ $stateTone($j->state) }}">{{ __('mgmt.state_'.$j->state) }}</span> <span class="text-muted">{{ $j->reason }}</span></td>
+                    <td><span class="badge bg-{{ $stateTone($j->state) }}-subtle text-{{ $stateTone($j->state) }}">{{ \App\Services\Mgmt\Labels::state($j->state) }}</span> <span class="text-muted">{{ $j->reason }}</span></td>
                     <td class="text-end rd-mono">{{ $j->exit_code }}</td><td>{{ $j->issuer_name }}</td>
                     <td title="{{ $j->created_at }}">{{ $j->created_at->diffForHumans() }}</td><td class="rd-mono fs-12">{{ $j->ulid }}</td>
                 </tr>
@@ -103,7 +103,7 @@
                     <div class="modal-header"><h5 class="modal-title">{{ __('mgmt.new_schedule') }}</h5><button type="button" class="btn-close" aria-label="{{ __('mgmt.close') }}" wire:click="$set('showSchedule', false)"></button></div>
                     <div class="modal-body"><div class="row g-2">
                         <div class="col-md-6"><label class="form-label">{{ __('mgmt.name') }}</label><input class="form-control" wire:model="sName">@error('sName')<div class="text-danger fs-12">{{ $message }}</div>@enderror</div>
-                        <div class="col-md-6"><label class="form-label">{{ __('mgmt.action') }}</label><select class="form-select" wire:model.live="sAction">@foreach (\App\Livewire\Mgmt\Jobs::SCHEDULABLE as $a)<option value="{{ $a }}">{{ __('mgmt.action_'.str_replace('.', '_', $a)) }}</option>@endforeach</select>@error('sAction')<div class="text-danger fs-12">{{ $message }}</div>@enderror</div>
+                        <div class="col-md-6"><label class="form-label">{{ __('mgmt.action') }}</label><select class="form-select" wire:model.live="sAction">@foreach (\App\Livewire\Mgmt\Jobs::SCHEDULABLE as $a)<option value="{{ $a }}">{{ \App\Services\Mgmt\Labels::action($a) }}</option>@endforeach</select>@error('sAction')<div class="text-danger fs-12">{{ $message }}</div>@enderror</div>
                         @if ($sAction === 'script.run')<div class="col-12"><label class="form-label">{{ __('mgmt.script') }}</label><select class="form-select" wire:model="sScript"><option value="0">{{ __('mgmt.choose') }}</option>@foreach ($scripts as $sc)<option value="{{ $sc->id }}">{{ $sc->name }}</option>@endforeach</select>@error('sScript')<div class="text-danger fs-12">{{ $message }}</div>@enderror</div>@endif
                         @if ($sAction === 'power.restart')
                             <div class="col-md-3"><label class="form-label">{{ __('mgmt.delay_seconds') }}</label><input type="number" class="form-control" wire:model="sDelay"></div>

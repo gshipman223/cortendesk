@@ -18,7 +18,7 @@ use Livewire\Attributes\Locked;
  * where required, and a flash line for the result.
  *
  * Step-up: an action needing it stores a plain descriptor in
- * $stepUpPending and opens the modal; confirmStepUp() re-runs it.
+ * $stepUpFor and opens the modal; confirmStepUp() re-runs it.
  */
 trait CreatesJobs
 {
@@ -43,7 +43,7 @@ trait CreatesJobs
      * @var array<string,mixed>|null
      */
     #[Locked]
-    public ?array $stepUpPending = null;
+    public ?array $stepUpFor = null;
 
     protected function requireMgmt(string $resource, string $level): void
     {
@@ -80,7 +80,7 @@ trait CreatesJobs
             return $this->fail($e->getMessage());
         }
 
-        $this->ok(__('mgmt.job_queued', ['action' => __('mgmt.action_'.str_replace('.', '_', $action)), 'id' => $job->ulid]));
+        $this->ok(__('mgmt.job_queued', ['action' => \App\Services\Mgmt\Labels::action($action), 'id' => $job->ulid]));
 
         return true;
     }
@@ -93,7 +93,7 @@ trait CreatesJobs
 
     protected function askStepUp(array $descriptor): void
     {
-        $this->stepUpPending = $descriptor;
+        $this->stepUpFor = $descriptor;
         $this->stepUpPassword = '';
         $this->stepUpCode = '';
         $this->stepUpError = '';
@@ -111,9 +111,9 @@ trait CreatesJobs
 
             return;
         }
-        $pending = $this->stepUpPending;
+        $pending = $this->stepUpFor;
         $this->stepUpOpen = false;
-        $this->stepUpPending = null;
+        $this->stepUpFor = null;
         $this->stepUpError = '';
 
         // Only methods this component defines as step-up replays may run.
@@ -126,7 +126,7 @@ trait CreatesJobs
     public function cancelStepUp(): void
     {
         $this->stepUpOpen = false;
-        $this->stepUpPending = null;
+        $this->stepUpFor = null;
         $this->stepUpPassword = '';
         $this->stepUpCode = '';
     }

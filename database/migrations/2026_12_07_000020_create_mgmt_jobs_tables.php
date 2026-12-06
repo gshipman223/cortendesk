@@ -46,7 +46,7 @@ return new class extends Migration
             $table->foreignId('issuer_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('issuer_name', 100)->nullable();
             $table->unsignedInteger('ttl_seconds')->default(600);
-            $table->timestamp('not_before')->nullable();
+            $table->dateTime('not_before')->nullable(); // DATETIME: held jobs use a far-future sentinel beyond TIMESTAMP's 2038 limit
             $table->timestamp('issued_at')->nullable();
             $table->timestamp('expires_at')->nullable()->index();
             $table->timestamp('sent_at')->nullable();

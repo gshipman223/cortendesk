@@ -11,7 +11,7 @@
             <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
                 <form wire:submit="submit">
                     <div class="modal-header">
-                        <h5 id="mgmt-fleet-title" class="modal-title">{{ __('mgmt.action_'.str_replace('.', '_', $action)) }} — {{ trans_choice('mgmt.n_devices', $count) }}</h5>
+                        <h5 id="mgmt-fleet-title" class="modal-title">{{ \App\Services\Mgmt\Labels::action($action) }} — {{ trans_choice('mgmt.n_devices', $count) }}</h5>
                         <button type="button" class="btn-close" aria-label="{{ __('mgmt.close') }}" wire:click="close"></button>
                     </div>
                     <div class="modal-body">

@@ -54,7 +54,9 @@ class AlertService
 
     public static function typeLabel(string $type): string
     {
-        return __('mgmt.alert_type_'.$type) !== 'mgmt.alert_type_'.$type ? __('mgmt.alert_type_'.$type) : (self::TYPE_LABELS[$type] ?? $type);
+        $label = Labels::alertType($type);
+
+        return $label !== $type ? $label : (self::TYPE_LABELS[$type] ?? $type);
     }
 
     // ----------------------------------------------------------- one-shot ---

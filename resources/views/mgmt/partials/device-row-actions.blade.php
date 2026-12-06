@@ -9,7 +9,7 @@
             @if (\App\Services\Mgmt\Access::allows($mgmtUser, 'manage', 'operator'))
                 <div class="dropdown-divider"></div>
                 @foreach (['power.restart' => 'ri-restart-line', 'power.shutdown' => 'ri-shut-down-line', 'user.message' => 'ri-message-2-line', 'wol.send' => 'ri-flashlight-line'] as $mgmtAction => $mgmtIcon)
-                    <a class="dropdown-item" href="javascript:void(0);" x-on:click="open = false; Livewire.dispatch('mgmt-row-action', { id: {{ $device->id }}, action: '{{ $mgmtAction }}' })"><i class="{{ $mgmtIcon }} me-1"></i>{{ __('mgmt.action_'.str_replace('.', '_', $mgmtAction)) }}</a>
+                    <a class="dropdown-item" href="javascript:void(0);" x-on:click="open = false; Livewire.dispatch('mgmt-row-action', { id: {{ $device->id }}, action: '{{ $mgmtAction }}' })"><i class="{{ $mgmtIcon }} me-1"></i>{{ \App\Services\Mgmt\Labels::action($mgmtAction) }}</a>
                 @endforeach
             @endif
         </div>

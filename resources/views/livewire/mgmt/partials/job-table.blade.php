@@ -8,7 +8,7 @@
             @php $tone = $stateTone($j->state); @endphp
             <tr wire:key="j{{ $j->id }}" style="cursor:pointer" wire:click="toggleJob({{ $j->id }})">
                 <td><span class="rd-mono">{{ $j->action }}</span>@if ($j->batch_id)<span class="badge bg-secondary-subtle text-secondary ms-1">{{ __('mgmt.batch') }}</span>@endif</td>
-                <td><span class="badge bg-{{ $tone }}-subtle text-{{ $tone }}">{{ __('mgmt.state_'.$j->state) }}</span>
+                <td><span class="badge bg-{{ $tone }}-subtle text-{{ $tone }}">{{ \App\Services\Mgmt\Labels::state($j->state) }}</span>
                     @if ($j->progress && ($j->progress['total'] ?? 0) > 0)<span class="text-muted ms-1">{{ round(($j->progress['done'] ?? 0) / $j->progress['total'] * 100) }}%</span>@endif
                     @if ($j->reason)<span class="text-muted ms-1">{{ $j->reason }}</span>@endif</td>
                 <td class="text-end rd-mono">{{ $j->exit_code ?? '' }}</td>

@@ -68,7 +68,7 @@ return [
     'online' => 'Online',
     'offline' => 'Offline',
     'never' => 'never',
-    'cores' => '{1} :count core|[2,*] :count cores',
+    'cores' => ':count core|:count cores',
     'reboot_pending' => 'Reboot pending',
     'free' => 'free',
     'nobody_logged_in' => 'Nobody logged in',
@@ -121,7 +121,7 @@ return [
     'source' => 'Source',
     'message' => 'Message',
     'publisher' => 'Publisher',
-    'n_items' => '{0} no items|{1} :count item|[2,*] :count items',
+    'n_items' => ':count item|:count items',
     'interfaces' => 'Interfaces',
     'routes_dns' => 'Routes and DNS',
     'as_seen_by_console' => 'as seen by the console',
@@ -258,7 +258,7 @@ return [
     'step_up_throttled' => 'Too many attempts. Wait a few minutes.',
 
     // fleet
-    'n_devices' => '{1} :count device|[2,*] :count devices',
+    'n_devices' => ':count device|:count devices',
     'batch_created' => 'Batch created for :n device(s).',
     'skipped' => 'Skipped: :list',
     'view_progress' => 'View progress',

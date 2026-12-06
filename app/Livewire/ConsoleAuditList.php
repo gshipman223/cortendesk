@@ -111,6 +111,7 @@ class ConsoleAuditList extends Component
         'user.2fa-recovery-regenerate' => 'Recovery codes regenerated',
         'user.2fa-reset' => 'Two-factor reset',
         'user.delete' => 'User deleted',
+        ...\App\Services\Mgmt\AuditActions::ACTIONS, // Modified by GIA Consulting: remote management actions
     ];
 
     /** Dropdown group per action prefix, in display order. */
@@ -129,6 +130,7 @@ class ConsoleAuditList extends Component
         'settings' => 'Settings',
         'setup' => 'Setup',
         'logs' => 'Logs',
+        ...\App\Services\Mgmt\AuditActions::AREA, // Modified by GIA Consulting
     ];
 
     #[Url(except: '')]
