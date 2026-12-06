@@ -25,7 +25,8 @@ sha() { shasum -a 256 | cut -d' ' -f1; }
   echo "#   MGMT_PACKAGE_PATH=/data/mgmt/packages     package library (needs space: up to MGMT_PACKAGE_MAX_MB per package)"
   echo "#   MGMT_FILES_PATH=/data/mgmt/files          file push/pull storage + chunked-upload scratch"
   echo "#   MGMT_ENROLL_HINT=true                     heartbeat asks un-enrolled devices to enrol"
-  echo "#   Mail: alerts use Settings > SMTP when enabled, else the .env mailer. From rd@giaconsulting.com.au / GIA RD."
+  echo "#   Mail: alerts use Settings > Outbound Email (SMTP) only; with it off they are recorded, not mailed"
+  echo "#         (banner on /mgmt/alerts). MGMT_MAIL_ENV_FALLBACK=true opts in to the .env mailer. From rd@giaconsulting.com.au / GIA RD."
   echo "#"
   git diff --name-status "$BASE" HEAD | while read -r st path; do
     case "$path" in tests/*|docs/*|gia/*|.gitignore) continue ;; esac

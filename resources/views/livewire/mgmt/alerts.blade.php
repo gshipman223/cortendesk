@@ -1,6 +1,13 @@
 {{-- Modified by GIA Consulting: GIA RD remote management, alert rules and history. --}}
 <div wire:poll.30s>
-    @if ($flash !== '')<div class="fs-13 mb-2 text-success" role="status"><i class="ri-mail-send-line me-1"></i>{{ $flash }}</div>@endif
+    @if ($mailOff)
+        <div class="alert alert-warning d-flex align-items-start gap-2" role="alert">
+            <i class="ri-mail-close-line fs-18"></i>
+            <div><div class="fw-semibold">{{ __('mgmt.mail_off_title') }}</div>{{ __('mgmt.mail_off_body') }}
+                @if (auth()->user()?->is_admin)<a href="{{ route('settings') }}?tab=email" class="alert-link">{{ __('mgmt.mail_off_link') }}</a>@endif</div>
+        </div>
+    @endif
+    @if ($flash !== '')<div class="fs-13 mb-2 {{ $flashOk ? 'text-success' : 'text-danger' }}" role="status"><i class="{{ $flashOk ? 'ri-mail-send-line' : 'ri-error-warning-line' }} me-1"></i>{{ $flash }}</div>@endif
     <div class="card">
         <div class="rd-toolbar">
             <div class="me-auto"><h5 class="mb-0">{{ __('mgmt.alert_rules') }}</h5><span class="fs-13 text-muted">{{ __('mgmt.alert_rules_hint', ['tz' => config('mgmt.alerts.timezone')]) }}</span></div>
@@ -37,7 +44,7 @@
     <div class="card">
         <div class="rd-toolbar">
             <h5 class="mb-0 me-auto">{{ __('mgmt.alert_history') }}</h5>
-            <select class="form-select rd-toolbar-narrow" wire:model.live="filter" aria-label="{{ __('mgmt.filter') }}"><option value="open">{{ __('mgmt.open_only') }}</option><option value="all">{{ __('mgmt.all') }}</option></select>
+            <select class="form-select w-auto" wire:model.live="filter" aria-label="{{ __('mgmt.filter') }}"><option value="open">{{ __('mgmt.open_only') }}</option><option value="all">{{ __('mgmt.all') }}</option></select>
         </div>
         <div class="table-responsive"><table class="table table-hover table-centered mb-0 fs-13">
             <thead><tr><th>{{ __('mgmt.opened') }}</th><th>{{ __('mgmt.device') }}</th><th>{{ __('mgmt.alert') }}</th><th>{{ __('mgmt.message') }}</th><th>{{ __('mgmt.state') }}</th><th>{{ __('mgmt.email') }}</th><th></th></tr></thead>
@@ -53,7 +60,7 @@
                         @if ($e->acknowledged_at)<span class="badge bg-secondary-subtle text-secondary" title="{{ $e->acknowledged_at }}">{{ __('mgmt.acked') }}</span>@endif
                         @if ($e->snoozed_until?->isFuture())<span class="badge bg-warning-subtle text-warning">{{ __('mgmt.snoozed_until', ['t' => $svc->local($e->snoozed_until)]) }}</span>@endif
                     </td>
-                    <td class="fs-12">{{ $e->notified_at ? __('mgmt.sent').' '.$e->notified_at->diffForHumans() : ($e->notify_pending ? __('mgmt.deferred_quiet') : ($e->digest_sent_at ? __('mgmt.in_digest') : '—')) }}</td>
+                    <td class="fs-12">{{ $e->notified_at ? __('mgmt.sent').' '.$e->notified_at->diffForHumans() : ($e->notify_pending ? __('mgmt.deferred_quiet') : ($e->digest_sent_at ? __('mgmt.in_digest') : ($e->rule?->digest ? __('mgmt.next_digest') : ($mailOff ? __('mgmt.not_sent_mail_off') : '—')))) }}</td>
                     <td class="text-end text-nowrap">@if ($canAct && $e->state === 'open')
                         @unless ($e->acknowledged_at)<button class="btn btn-sm btn-outline-light" wire:click="acknowledge({{ $e->id }})">{{ __('mgmt.ack') }}</button>@endunless
                         <button class="btn btn-sm btn-outline-light" wire:click="snooze({{ $e->id }}, 60)">{{ __('mgmt.snooze_1h') }}</button>

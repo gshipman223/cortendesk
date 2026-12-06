@@ -277,6 +277,16 @@ class JobService
                 $job->finished_at = isset($r['finished_at']) && is_numeric($r['finished_at'])
                     ? Carbon::createFromTimestamp((int) $r['finished_at']) : $now;
             }
+            // Agent timestamps come from the device clock, which may lag the console's. Never show a
+            // job starting before it was created or finishing before it started.
+            $floor = $job->created_at;
+            if ($job->started_at !== null && $floor !== null && $job->started_at->lt($floor)) {
+                $job->started_at = $floor->copy();
+            }
+            $floor = $job->started_at ?? $floor;
+            if ($job->finished_at !== null && $floor !== null && $job->finished_at->lt($floor)) {
+                $job->finished_at = $floor->copy();
+            }
             if ($exit !== null) {
                 $job->exit_code = $exit;
             }
@@ -296,6 +306,13 @@ class JobService
                 $job->progress = is_array($r['progress']) ? array_intersect_key($r['progress'], ['done' => 1, 'total' => 1]) : null;
             }
             $job->save();
+
+            // agent.pause: reflect the new state at once instead of waiting for the next telemetry.
+            if ($job->action === 'agent.pause' && $state === 'succeeded') {
+                $paused = (bool) ($job->result['paused'] ?? $job->params['paused'] ?? false)
+                    || (bool) ($job->result['local_pause'] ?? false);
+                MgmtTelemetryLatest::where('device_id', $job->device_id)->update(['mgmt_paused' => $paused]);
+            }
 
             if ($terminalNow) {
                 DB::afterCommit(fn () => app(AlertService::class)->jobFinished($job));

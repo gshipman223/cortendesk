@@ -226,9 +226,48 @@ class DeviceManage extends Component
     private function togglePause(Device $device): bool
     {
         $this->requireMgmt('manage', 'admin');
-        $paused = (bool) MgmtTelemetryLatest::where('device_id', $device->id)->value('mgmt_paused');
+        $state = self::pauseState($device, MgmtTelemetryLatest::where('device_id', $device->id)->first());
+        if ($state['pending'] !== null) {
+            // A pause/resume is already on its way: a second click must not repeat or undo it blindly.
+            return $this->fail(__('mgmt.pause_pending_wait'));
+        }
 
-        return $this->issue($device, 'agent.pause', ['paused' => ! $paused]);
+        return $this->issue($device, 'agent.pause', ['paused' => ! $state['paused']]);
+    }
+
+    /**
+     * Effective pause state, from the newest agent.pause job as soon as it reports (telemetry only
+     * catches up on the agent's next post) and from telemetry otherwise.
+     *
+     * @return array{paused: bool, source: ?string, local: bool, by: ?string, at: ?\Illuminate\Support\Carbon, pending: ?bool}
+     *   source: 'console' (paused by a console job) | 'local' (agent kill switch) | null;
+     *   pending: the target state of an agent.pause job not yet finished, else null.
+     */
+    public static function pauseState(Device $device, ?MgmtTelemetryLatest $t): array
+    {
+        $job = MgmtJob::where('device_id', $device->id)->where('action', 'agent.pause')->latest('id')->first();
+        $pending = $job && ! $job->isTerminal() ? (bool) ($job->params['paused'] ?? false) : null;
+        $telemetryPaused = (bool) ($t?->mgmt_paused);
+        $paused = $telemetryPaused;
+        $local = false;
+        $fromJob = $job && $job->state === 'succeeded';
+        if ($fromJob) {
+            $jobPaused = (bool) ($job->result['paused'] ?? $job->params['paused'] ?? false);
+            $local = (bool) ($job->result['local_pause'] ?? false);
+            // The job outcome wins until telemetry newer than it arrives.
+            $jobAt = $job->last_report_at ?? $job->finished_at;
+            if ($t === null || $t->received_at === null || ($jobAt !== null && $jobAt->gte($t->received_at))) {
+                $paused = $jobPaused || $local;
+            }
+        }
+        $source = null;
+        if ($paused) {
+            $source = $fromJob && (bool) ($job->result['paused'] ?? $job->params['paused'] ?? false) ? 'console' : 'local';
+        }
+
+        return ['paused' => $paused, 'source' => $source, 'local' => $local || $source === 'local',
+            'by' => $source === 'console' ? $job->issuer_name : null, 'at' => $source === 'console' ? $job->finished_at : null,
+            'pending' => $pending];
     }
 
     // -------------------------------------------------------- info panels --
@@ -471,6 +510,7 @@ class DeviceManage extends Component
         $data = [
             'device' => $device,
             't' => $t,
+            'pause' => self::pauseState($device, $t),
             'token' => $token,
             'can' => [
                 'view' => Access::allows($user, 'manage', 'viewer'),

@@ -1,7 +1,8 @@
 {{-- Modified by GIA Consulting: GIA RD remote management, device "Manage" tab. --}}
 @php
     $online = $device->isOnline();
-    $fmtBytes = fn ($b) => $b >= 1099511627776 ? round($b / 1099511627776, 1).' TB' : ($b >= 1073741824 ? round($b / 1073741824, 1).' GB' : round($b / 1048576).' MB');
+    $fmtBytes = fn ($b) => $b >= 1099511627776 ? round($b / 1099511627776, 1).' TB' : ($b >= 1073741824 ? round($b / 1073741824, 1).' GB'
+        : ($b >= 1048576 ? round($b / 1048576).' MB' : ($b >= 1024 ? round($b / 1024).' KB' : (int) $b.' B')));
     $fmtUptime = function ($s) { $s = (int) $s; $d = intdiv($s, 86400); $h = intdiv($s % 86400, 3600); $m = intdiv($s % 3600, 60); return ($d ? $d.'d ' : '').$h.'h '.$m.'m'; };
     $stateTone = fn ($s) => match ($s) {
         'succeeded' => 'success', 'reboot_required' => 'info', 'failed', 'rejected', 'timed_out' => 'danger',
@@ -29,7 +30,11 @@
     @endunless
     @if (! $token)
         <div class="alert alert-info py-2"><i class="ri-shield-keyhole-line me-1"></i>{{ __('mgmt.banner_not_enrolled') }}</div>
-    @elseif ($t?->mgmt_paused)
+    @elseif ($pause['pending'] !== null)
+        <div class="alert alert-info py-2"><i class="ri-loader-4-line me-1"></i>{{ $pause['pending'] ? __('mgmt.banner_pause_pending') : __('mgmt.banner_resume_pending') }}</div>
+    @elseif ($pause['paused'] && $pause['source'] === 'console')
+        <div class="alert alert-warning py-2"><i class="ri-pause-line me-1"></i>{{ __('mgmt.banner_agent_paused_console', ['who' => $pause['by'] ?? 'console', 'when' => $pause['at']?->diffForHumans() ?? '']) }}@if ($pause['local']) {{ __('mgmt.banner_also_local') }}@endif</div>
+    @elseif ($pause['paused'])
         <div class="alert alert-warning py-2"><i class="ri-pause-line me-1"></i>{{ __('mgmt.banner_agent_paused') }}</div>
     @endif
 
@@ -65,8 +70,9 @@
             @if ($can['admin'])
                 <div class="ms-auto d-flex gap-2">
                     @if ($token)
-                        <button type="button" class="btn btn-sm btn-outline-light" wire:click="openModal('pause')">
-                            <i class="{{ $t?->mgmt_paused ? 'ri-play-line' : 'ri-pause-line' }} me-1"></i>{{ $t?->mgmt_paused ? __('mgmt.resume_mgmt') : __('mgmt.pause_mgmt') }}</button>
+                        <button type="button" class="btn btn-sm btn-outline-light" wire:click="openModal('pause')" @disabled($pause['pending'] !== null)>
+                            @if ($pause['pending'] !== null)<i class="ri-loader-4-line me-1"></i>{{ $pause['pending'] ? __('mgmt.pausing') : __('mgmt.resuming') }}
+                            @else<i class="{{ $pause['paused'] ? 'ri-play-line' : 'ri-pause-line' }} me-1"></i>{{ $pause['paused'] ? __('mgmt.resume_mgmt') : __('mgmt.pause_mgmt') }}@endif</button>
                     @endif
                     <button type="button" class="btn btn-sm btn-outline-danger" wire:click="openModal('reset')"><i class="ri-key-line me-1"></i>{{ __('mgmt.reset_token') }}</button>
                 </div>
@@ -304,14 +310,29 @@
                     </tbody></table>
                 </div></div></div>
                 <div class="col-lg-5"><div class="card h-100 mb-0"><div class="card-body fs-13">
-                    <h6>{{ __('mgmt.routes_dns') }}</h6>
+                    <h6>{{ __('mgmt.dns_gateway') }}</h6>
                     <div>DNS: <span class="rd-mono">{{ implode(', ', (array) ($r['dns'] ?? [])) ?: '—' }}</span></div>
+                    <div>{{ __('mgmt.gateway') }}: <span class="rd-mono">{{ (is_string($r['gateway'] ?? null) && $r['gateway'] !== '' ? $r['gateway'] : null) ?? ($t?->data['gateway'] ?? null) ?: '—' }}</span></div>
                     <div>{{ __('mgmt.public_ip') }}: <span class="rd-mono">{{ $t?->public_ip ?? $device->last_online_ip }}</span> <span class="text-muted">({{ __('mgmt.as_seen_by_console') }})</span></div>
-                    <table class="table table-sm fs-12 mt-2 mb-0"><thead><tr><th>{{ __('mgmt.destination') }}</th><th>{{ __('mgmt.gateway') }}</th><th>{{ __('mgmt.interface') }}</th></tr></thead><tbody>
-                        @foreach (array_slice((array) ($r['routes'] ?? []), 0, 50) as $rt)<tr><td class="rd-mono">{{ $rt['dest'] ?? ($rt['destination'] ?? '') }}</td><td class="rd-mono">{{ $rt['gateway'] ?? '' }}</td><td>{{ $rt['iface'] ?? ($rt['interface'] ?? '') }}</td></tr>@endforeach
-                    </tbody></table>
                 </div></div></div>
             </div>
+            {{-- net.info "routes": the agent sends the OS routing table as raw text (ip route / route print);
+                 a structured [{dest, gateway, iface}] list is rendered as a table. --}}
+            @php $routes = $r['routes'] ?? null; @endphp
+            <div class="card mt-3 mb-0"><div class="card-body fs-13">
+                <h6>{{ __('mgmt.routes') }}</h6>
+                @if (is_string($routes) && trim($routes) !== '')
+                    <pre class="rd-mono fs-12 mb-0" style="max-height:420px;overflow:auto;white-space:pre">{{ $routes }}</pre>
+                @elseif (is_array($routes) && $routes !== [] && is_array(reset($routes)))
+                    <table class="table table-sm fs-12 mb-0"><thead><tr><th>{{ __('mgmt.destination') }}</th><th>{{ __('mgmt.gateway') }}</th><th>{{ __('mgmt.interface') }}</th></tr></thead><tbody>
+                        @foreach (array_slice($routes, 0, 100) as $rt)<tr><td class="rd-mono">{{ $rt['dest'] ?? ($rt['destination'] ?? '') }}</td><td class="rd-mono">{{ $rt['gateway'] ?? '' }}</td><td>{{ $rt['iface'] ?? ($rt['interface'] ?? '') }}</td></tr>@endforeach
+                    </tbody></table>
+                @elseif (is_array($routes) && $routes !== [])
+                    <pre class="rd-mono fs-12 mb-0" style="max-height:420px;overflow:auto;white-space:pre">{{ implode("\n", array_map('strval', array_filter($routes, 'is_scalar'))) }}</pre>
+                @else
+                    <div class="text-muted">{{ __('mgmt.no_routes') }}</div>
+                @endif
+            </div></div>
         @endif
     @endif
 
@@ -410,6 +431,9 @@
                         <button type="button" class="btn-close" aria-label="{{ __('mgmt.close') }}" wire:click="closeModal"></button>
                     </div>
                     <div class="modal-body">
+                        @if (in_array($modal, ['session.logoff', 'user.message'], true) && $t && empty($t->data['users'] ?? []))
+                            <div class="alert alert-info py-2 fs-13"><i class="ri-user-unfollow-line me-1"></i>{{ __('mgmt.nobody_logged_in_hint') }}</div>
+                        @endif
                         @if (in_array($modal, ['power.restart', 'power.shutdown', 'session.logoff'], true))
                             @if ($modal === 'session.logoff')
                                 <label class="form-label">{{ __('mgmt.logoff_user') }}</label>
@@ -443,7 +467,7 @@
                         @elseif ($modal === 'reset')
                             <p>{{ __('mgmt.reset_explain') }}</p>
                         @elseif ($modal === 'pause')
-                            <p>{{ $t?->mgmt_paused ? __('mgmt.resume_explain') : __('mgmt.pause_explain') }}</p>
+                            <p>{{ $pause['paused'] ? __('mgmt.resume_explain') : __('mgmt.pause_explain') }}</p>
                         @endif
                     </div>
                     <div class="modal-footer">

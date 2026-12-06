@@ -14,7 +14,7 @@
     <div class="card"><div class="card-body">
         <div class="d-flex justify-content-between align-items-center mb-2">
             <h6 class="mb-0">{{ __('mgmt.chart_title') }}</h6>
-            <span class="fs-12 text-muted">{{ __('mgmt.chart_sub', ['n' => $history->count()]) }}</span>
+            <span class="fs-12 text-muted">{{ trans_choice('mgmt.chart_sub', $history->count(), ['n' => $history->count()]) }}</span>
         </div>
         <div class="row g-3">
             @foreach ($series as $key => $label)

@@ -27,8 +27,11 @@ Installation and rollback: section 9 below.
    their levels (section 2). Super-admins already have everything. Everyone else has **nothing**
    until you grant it.
 5. **Alerts:** under **Alerts** (`/mgmt/alerts`), check the recipients. With no recipients a rule mails
-   every active super-admin who has an email address. Alerts go out through
-   **Settings → SMTP** when that is enabled, otherwise through the server's `.env` mailer. The sender
+   every active super-admin who has an email address. Alerts go out only through
+   **Settings → Outbound Email (SMTP)**. While that is disabled, alerts are still recorded but nobody is
+   emailed: the Alerts page shows a yellow "Alert emails are not being sent" banner, history rows say
+   "not sent (mail off)", and the log gets one warning a day. (Using the server's `.env` mailer instead
+   is opt-in only: `MGMT_MAIL_ENV_FALLBACK=true`. Production leaves it off.) The sender
    is `GIA RD <rd@giaconsulting.com.au>`, the subject is `[GIA RD] <device> - <alert>`, and times are
    Australia/Melbourne.
 
@@ -202,7 +205,7 @@ variables (all have defaults in `config/mgmt.php`).
 | Jobs go *rejected* | The reason shows the agent's verdict: `unknown_kid` (agent has the wrong public key), `bad_signature`, `expired` (device clock skew > 5 min), `wrong_device`. |
 | *timed_out* (no_report) | The agent took the job but never reported. A late real report still replaces it. |
 | Pull fails above 32 MiB | Expected nginx limit (PROTOCOL-NOTES.md). |
-| No alert mail | Recipients set? Quiet hours or digest? SMTP settings, or `.env` mailer when SMTP is off. Use **Send test**. |
+| No alert mail | Yellow "not being sent" banner on Alerts? Enable **Settings → Outbound Email (SMTP)**. Otherwise: recipients set? Quiet hours or digest ("Held for quiet hours", "next digest")? Use **Send test**. |
 | Page shows old code after deploy | apply.sh reloads php-fpm. If deployed by hand: `kill -USR2 $(pgrep -o php-fpm)` in the container. |
 | Every page 500 after a manual artisan command | The config cache was rebuilt without APP_KEY (plain `docker exec ... config:cache`). Run `rebuild-caches.php` as above. |
 

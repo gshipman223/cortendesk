@@ -70,6 +70,8 @@ class Alerts extends Component
 
     public string $flash = '';
 
+    public bool $flashOk = true;
+
     public function mount(): void
     {
         abort_unless(Access::allows(auth()->user(), 'manage', 'viewer'), 403);
@@ -212,7 +214,9 @@ class Alerts extends Component
         $event->setRelation('device', $device);
         $ok = app(AlertService::class)->mail($rule, new AlertMail($event, $rule, false));
         ConsoleAudit::record('mgmt.alert_rule.test', "test email for alert rule {$rule->name}", 'mgmt_alert_rule', (string) $rule->id);
-        $this->flash = $ok ? __('mgmt.test_sent') : __('mgmt.test_failed');
+        $this->flashOk = $ok;
+        $this->flash = $ok ? __('mgmt.test_sent')
+            : (app(AlertService::class)->mailDeliveryOn() ? __('mgmt.test_failed') : __('mgmt.test_failed_mail_off'));
     }
 
     private function event(int $id): MgmtAlertEvent
@@ -250,6 +254,7 @@ class Alerts extends Component
             'groups' => DeviceGroup::orderBy('name')->get(),
             'devices' => Device::query()->visibleTo($user)->orderBy('hostname')->get(['id', 'hostname', 'alias', 'rustdesk_id']),
             'svc' => app(AlertService::class),
+            'mailOff' => ! app(AlertService::class)->mailDeliveryOn(),
         ]);
     }
 }

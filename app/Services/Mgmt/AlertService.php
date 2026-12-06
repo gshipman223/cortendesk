@@ -21,6 +21,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Mail\Mailable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
@@ -413,8 +414,27 @@ class AlertService
     }
 
     /** Send to the rule's recipients (default: every active super-admin with an email). */
+    /** Logged at most once per process: mgmt:tick is one process per minute, so once per tick. */
+    /**
+     * Can alert mail go out at all? Settings → Outbound Email (SMTP) enabled, or the opt-in
+     * MGMT_MAIL_ENV_FALLBACK (off by default since 2fde704: alerts only via CortenDesk mail).
+     */
+    public function mailDeliveryOn(): bool
+    {
+        return app(MailSettings::class)->isEnabled() || (bool) config('mgmt.mail.use_env_mailer_when_smtp_off', false);
+    }
+
     public function mail(MgmtAlertRule $rule, Mailable $mail): bool
     {
+        if (! $this->mailDeliveryOn()) {
+            // Once a day, not once per scheduler run (alerts:evaluate runs every minute).
+            if (Cache::add('mgmt:alerts:mail_off_warned', true, now()->addDay())) {
+                Log::warning('GIA RD alerts: email delivery is off (Settings → Outbound Email (SMTP) disabled); alerts are recorded but not mailed.');
+            }
+
+            return false;
+        }
+
         $to = $rule->recipientList();
         if ($to === []) {
             $to = User::where('is_admin', true)->where('is_active', true)->whereNotNull('email')->pluck('email')
