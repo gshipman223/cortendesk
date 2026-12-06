@@ -1,0 +1,53 @@
+# Modified by GIA Consulting: local staging for GIA RD remote management.
+# Console only on 127.0.0.1:18480. The RustDesk ports (21115-21119) are NOT published.
+name: gia-mgmt-stg
+services:
+  db:
+    image: mysql:8.4
+    container_name: gia-mgmt-stg-db
+    environment:
+      MYSQL_DATABASE: cortendesk
+      MYSQL_USER: cortendesk
+      MYSQL_PASSWORD: stg-only-password
+      MYSQL_ROOT_PASSWORD: stg-only-root
+    volumes:
+      - stg-db:/var/lib/mysql
+      - ./mysql-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pstg-only-root"]
+      interval: 5s
+      retries: 30
+
+  console:
+    image: ghcr.io/marcpope/cortendesk:1.23.2
+    container_name: gia-mgmt-stg
+    ports:
+      - "127.0.0.1:18480:8080"
+    environment:
+      APP_URL: http://127.0.0.1:18480
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_DATABASE: cortendesk
+      DB_USERNAME: cortendesk
+      DB_PASSWORD: stg-only-password
+      MAIL_MAILER: log
+      LOG_CHANNEL: single
+      MGMT_SIGNING_KEY_PATH: /data/mgmt/signing.key
+    volumes:
+      - stg-data:/data
+      - ../../app:/app/app:ro
+      - ../../routes:/app/routes:ro
+      - ../../database:/app/database:ro
+      - ../../resources:/app/resources:ro
+      - ../../config:/app/config:ro
+      - ../../lang:/app/lang:ro
+      - ../../bootstrap/providers.php:/app/bootstrap/providers.php:ro
+      - ../../docs/gia:/app/docs/gia:ro
+      - ../../gia/staging/seed.php:/app/gia-seed.php:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  stg-db:
+  stg-data:

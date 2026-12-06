@@ -42,3 +42,4 @@ docker-compose.override.yml
 *.dump
 /storage/app/*.db
 /storage/app/*.sqlite
+/gia/staging/testenv/
