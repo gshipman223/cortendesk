@@ -22,6 +22,18 @@ artisan() { docker exec -u www-data -w /app "$CONTAINER" php artisan "$@"; }
 [ -f "$BACKUP/NEW_FILES" ] && [ -f "$BACKUP/MANIFEST.txt" ] || { echo "rollback: $BACKUP is not an apply.sh backup" >&2; exit 1; }
 say "container $CONTAINER, backup $BACKUP"
 
+# A backup taken by a repeat apply.sh holds OUR files, not upstream ones: restoring it would undo
+# nothing. Only a pre-apply baseline is valid (its upstream files hash to the manifest's upstream sha).
+sha() { shasum -a 256 "$1" 2>/dev/null | cut -d' ' -f1 || sha256sum "$1" | cut -d' ' -f1; }
+grep -E '^M ' "$BACKUP/MANIFEST.txt" | while read -r _ f up ours; do
+  [ -f "$BACKUP/app/$f" ] || continue
+  if [ "$(sha "$BACKUP/app/$f")" = "$ours" ] && [ "${ALLOW_NON_BASELINE:-0}" != 1 ]; then
+    echo "rollback: $BACKUP was taken AFTER a previous apply ($f is already ours)." >&2
+    echo "rollback: use the earliest backup: $(ls -d "$(dirname "$BACKUP")"/*/ | head -1)" >&2
+    exit 1
+  fi
+done
+
 # 1. Optional: drop the mgmt tables while the migration files still exist in the container.
 if [ "${DROP_TABLES:-0}" = 1 ]; then
   set --

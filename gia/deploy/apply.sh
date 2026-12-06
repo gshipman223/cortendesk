@@ -82,6 +82,10 @@ if [ "$DRY" != 1 ]; then
     fi
   done
   say "backed up $(find "$BACKUP/app" -type f | wc -l | tr -d ' ') existing file(s); $(wc -l < "$BACKUP/NEW_FILES" | tr -d ' ') new"
+  if [ ! -s "$BACKUP/NEW_FILES" ]; then
+    say "NOTE: everything was already deployed, so this backup is NOT a rollback baseline;"
+    say "      roll back with the earliest backup in $HERE/backups/"
+  fi
 fi
 
 # ---------------------------------------------------------------- 3. copy
