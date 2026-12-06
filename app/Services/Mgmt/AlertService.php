@@ -411,7 +411,7 @@ class AlertService
     }
 
     /** Send to the rule's recipients (default: every active super-admin with an email). */
-    private function mail(MgmtAlertRule $rule, Mailable $mail): bool
+    public function mail(MgmtAlertRule $rule, Mailable $mail): bool
     {
         $to = $rule->recipientList();
         if ($to === []) {

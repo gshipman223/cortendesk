@@ -43,7 +43,7 @@ services:
       - ../../lang:/app/lang:ro
       - ../../bootstrap/providers.php:/app/bootstrap/providers.php:ro
       - ../../docs/gia:/app/docs/gia:ro
-      - ../../gia/staging/seed.php:/app/gia-seed.php:ro
+      - ./:/gia-staging:ro
     depends_on:
       db:
         condition: service_healthy

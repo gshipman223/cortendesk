@@ -1,3 +1,4 @@
+{{-- Modified by GIA Consulting: four @include hooks for GIA RD remote management (docs/gia/UPSTREAM-EDITS.md). --}}
 <div wire:poll.15s>
 
     {{-- Summary chips. Buttons, not badges (issue #26): each one filters the
@@ -187,6 +188,7 @@
                             <i class="ri-delete-bin-line me-1"></i>{{ __('common.delete') }}
                         </button>
                     @endif
+                    @include('mgmt.partials.device-bulk-actions')
                     <a href="javascript:void(0);" class="fs-13 text-muted" wire:click="clearSelection">{{ __('devices.clear') }}</a>
                 @endif
                 @if ($bulkResult !== '')
@@ -194,6 +196,8 @@
                 @endif
             </div>
         @endif
+
+        @include('mgmt.partials.device-list-host')
 
         {{-- Desktop table (md and up) --}}
         <div class="table-responsive d-none d-md-block">
@@ -378,6 +382,7 @@
                                        title="{{ __('devices.connect_in_browser') }}"><i class="ri-global-line"></i></a>
                                 @endif
                                 <a href="{{ route('devices.show', $device->id) }}" class="rd-iconbtn" title="{{ __('common.view_details') }}"><i class="ri-eye-line"></i></a>
+                                @include('mgmt.partials.device-row-actions')
                                 @if (auth()->user()?->consoleAllows('device', 'rw'))
                                     <a href="javascript:void(0);" class="rd-iconbtn" title="{{ __('common.edit') }}" wire:click="edit({{ $device->id }})"><i class="ri-pencil-line"></i></a>
                                     <a href="javascript:void(0);" class="rd-iconbtn text-danger" title="{{ __('common.delete') }}"
@@ -496,6 +501,7 @@
                                        title="{{ __('devices.connect_in_browser') }}"><i class="ri-global-line"></i></a>
                                 @endif
                                 <a href="{{ route('devices.show', $device->id) }}" class="rd-iconbtn" title="{{ __('common.view_details') }}"><i class="ri-eye-line"></i></a>
+                                @include('mgmt.partials.device-row-actions')
                                 @if (auth()->user()?->consoleAllows('device', 'rw'))
                                     <a href="javascript:void(0);" class="rd-iconbtn" title="{{ __('common.edit') }}" wire:click="edit({{ $device->id }})"><i class="ri-pencil-line"></i></a>
                                     <a href="javascript:void(0);" class="rd-iconbtn text-danger" title="{{ __('common.delete') }}"

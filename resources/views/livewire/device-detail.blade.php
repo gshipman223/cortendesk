@@ -1,4 +1,5 @@
-<div wire:poll.15s>
+{{-- Modified by GIA Consulting: three @include hooks for the GIA RD "Manage" tab (docs/gia/UPSTREAM-EDITS.md). --}}
+<div wire:poll.15s {!! \App\Services\Mgmt\ManageTab::rootAttributes() !!}>
     {{-- Header: who this is and how to reach it. --}}
     <div class="card">
         <div class="card-body d-flex flex-wrap align-items-center gap-3">
@@ -133,6 +134,7 @@
                     </a>
                 </li>
             @endforeach
+            @include('mgmt.partials.device-tab-link')
         </ul>
         <span class="rd-dd-seen">
             <i class="ri-time-line me-1"></i>
@@ -595,6 +597,8 @@
             </div>
         </div>
     </div>
+
+    @include('mgmt.partials.device-pane')
 
     @include('livewire.partials.device-edit-modal')
 
