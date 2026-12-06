@@ -167,10 +167,20 @@ DROP_TABLES=1 gia/deploy/rollback.sh ...      # also drop the mgmt_ tables (dele
 - Backs up the target files.
 - `docker cp`s the files in.
 - Runs **only** the `mgmt_` migrations (`--path`).
-- Clears the view, config and route caches.
+- Clears compiled views, then **rebuilds** the config and route caches with the environment of the
+  container's PID 1 (`gia/deploy/rebuild-caches.php`), and leaves `bootstrap/cache` owned by www-data.
+  The entrypoint's APP_KEY (often generated into `/data/.app_key`) exists only in that environment.
+  Never run `config:clear`, or a plain `docker exec ... artisan config:cache`, on production: the
+  first drops the baked config, the second bakes one with an **empty APP_KEY** (every page then
+  returns 500). Both scripts fail the deploy if the cached config has no app.key.
 - Sends `USR2` to php-fpm (graceful reload; needed because opcache does not re-check files).
 
-Re-running apply.sh is safe and copies only what changed. Roll back with the **first** backup:
+Re-running apply.sh is safe and copies only what changed. rollback.sh restores the original files
+and rebuilds the caches **before** it deletes the mgmt files, because the cached config lists the
+providers and must never name a class that is gone. If a container ever ends up in that state
+(artisan fails with `Class "App\Providers\MgmtServiceProvider" not found`), run the helper. It sets
+the stale cache aside and rebuilds:
+`docker cp gia/deploy/rebuild-caches.php <c>:/tmp/r.php && docker exec <c> php /tmp/r.php && docker exec <c> sh -c 'kill -USR2 $(pgrep -o php-fpm)'` Roll back with the **first** backup:
 rollback.sh refuses a backup taken by a repeat apply. `migrate:reset --path` lists every non-mgmt
 migration as "Migration not found". That is expected, and those tables are untouched. The signing
 key and packages in `/data/mgmt` are always kept.
@@ -194,6 +204,7 @@ variables (all have defaults in `config/mgmt.php`).
 | Pull fails above 32 MiB | Expected nginx limit (PROTOCOL-NOTES.md). |
 | No alert mail | Recipients set? Quiet hours or digest? SMTP settings, or `.env` mailer when SMTP is off. Use **Send test**. |
 | Page shows old code after deploy | apply.sh reloads php-fpm. If deployed by hand: `kill -USR2 $(pgrep -o php-fpm)` in the container. |
+| Every page 500 after a manual artisan command | The config cache was rebuilt without APP_KEY (plain `docker exec ... config:cache`). Run `rebuild-caches.php` as above. |
 
 ## 11. Development and staging (Mac only)
 

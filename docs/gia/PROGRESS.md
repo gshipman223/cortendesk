@@ -4,6 +4,33 @@
 Branch `gia-mgmt` (base: upstream tag `v1.23.2` = `ghcr.io/marcpope/cortendesk:1.23.2`).
 The log is newest first. Decisions made without asking are marked **Decision**.
 
+## 2026-12-06 (later): follow-ups
+
+1. **Deploy caches (production lesson).**
+   - The problem: the image's entrypoint bakes `config:cache`/`route:cache` with variables that exist only in PID 1 (APP_KEY, possibly generated into `/data/.app_key`). The old `config:clear` + `route:clear` dropped those caches. A plain `docker exec ... artisan config:cache` bakes an **empty app.key**, which I reproduced on a scratch container: `/login` returned 500.
+   - The fix:
+     - New `gia/deploy/rebuild-caches.php`. It runs as root, reads `/proc/1/environ`, and runs `config:cache` then `route:cache` with exactly that environment via `proc_open`; artisan drops to www-data itself. It chowns `bootstrap/cache` to www-data, verifies the cached app.key is non-empty, and never prints environment values.
+     - apply.sh and rollback.sh now run `view:clear`, then the helper, then `USR2`. apply.sh also re-checks app.key in its post-checks.
+   - **Second hazard found while testing.** The cached config holds `app.providers`. The old rollback deleted `MgmtServiceProvider` while the cache still named it, so artisan and every request failed and the cache could not be rebuilt.
+     - rollback.sh now restores files, rebuilds the caches, deletes the mgmt files, then rebuilds again.
+     - The helper self-heals that state: it sets the stale cache aside once and rebuilds from source.
+   - **Verified** on scratch production-image containers, with APP_KEY only in the entrypoint env and an enrol-only baseline:
+     - apply: key set, both providers loaded, enrol hint, login 200;
+     - idempotent re-apply;
+     - `DROP_TABLES=1` rollback back to the enrol-only state, with the enrol provider still loaded;
+     - self-heal from the stale-provider state;
+     - 0 restarts throughout.
+2. **CONSOLE-ISSUES.md (client repo) fixed.**
+   - A *known* job rejected with `bad_signature`/`wrong_device` now writes a `mgmt.security` ConsoleAudit row and an `admin_action` security event, once and not on report replays. Ordinary rejections stay quiet.
+   - `users[].since` stays `null` when unknown.
+   - 6 new tests in ReportTest/TelemetryAndExpiryTest.
+3. **Merged `origin/gia-enrol`.** Their two files are unchanged. `bootstrap/providers.php` registers GiaEnrolServiceProvider and MgmtServiceProvider and is byte-identical to production's (`919d07c7f31c1b772831ec3cce168c6badd157b22e106c9042a8c33d84093eb4`).
+4. **MANIFEST regenerated** (107 files, 6 migrations).
+   - providers.php's "ours" hash is production's sha, so apply.sh reports it as already applied there.
+   - The base column now accepts several baselines: v1.23.2 and the gia-enrol version, via `ALT_BASES`, default `origin/gia-enrol`.
+   - A fresh apply onto an upstream-only console also ships the two enrol files, because they are part of this branch.
+   - **Full suite: 1244 passed** (upstream + 52 mgmt + gia-enrol), 0 failed.
+
 ## Status (2026-12-06): P0, P1, P2 and P3 complete on the console side
 
 | Phase | Scope | State |
@@ -18,7 +45,7 @@ The log is newest first. Decisions made without asking are marked **Decision**.
 - **Signing vectors.** `php artisan mgmt:vectors`: all 7 vectors give their expected verdicts.
 - **End to end on staging** (`gia/staging/fake-agent.php`): heartbeat → verify → report → telemetry, including `software.install` through to the 3010 → `reboot_required` mapping and a genuine failure → job_failed alert mail.
   - A real GIA RD agent build was also pointed at staging from this Mac (devices 900000001/2, from parallel agent work). It verified and ran 11 console-signed jobs and rejected a tampered one with `bad_signature`.
-- **Deploy kit**, run against a throwaway container of the production image (fresh DB, no restart):
+- **Deploy kit** (first version; superseded by the cache rebuild above), run against a throwaway container of the production image (fresh DB, no restart):
   - apply, then live checks: enrol hint, enrol, stock `{}` after enrol, login 200;
   - idempotent re-apply (0 files, nothing to migrate);
   - `DROP_TABLES=1` rollback: upstream hashes restored, 0 mgmt tables or routes, restarts=0.

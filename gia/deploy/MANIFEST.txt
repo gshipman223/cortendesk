@@ -2,8 +2,8 @@
 # base: v1.23.2 (31ceaed); file list and hashes come from the committed tree (git HEAD)
 # Format:
 #   A <path>                          new file, copied to /app/<path>
-#   M <path> <upstream-sha> <new-sha>  upstream file we change; apply.sh copies it only if the container
-#                                     still has the upstream (or already our) version
+#   M <path> <base-sha>[,<base-sha>] <new-sha>  upstream file we change; apply.sh copies it only if the
+#                                     container has an accepted baseline (v1.23.2 or origin/gia-enrol) or ours
 #   MIGRATION <path>                  run with: php artisan migrate --force --path=<path>
 #
 # Not deployed: tests/, docs/, gia/, .gitignore.
@@ -50,7 +50,9 @@ A app/Models/MgmtSetting.php
 A app/Models/MgmtTelemetryHistory.php
 A app/Models/MgmtTelemetryLatest.php
 A app/Models/MgmtUpload.php
+A app/Providers/GiaEnrolServiceProvider.php
 A app/Providers/MgmtServiceProvider.php
+A app/Services/GiaPresetEnrolment.php
 A app/Services/Mgmt/Access.php
 A app/Services/Mgmt/Actions.php
 A app/Services/Mgmt/AlertService.php
@@ -71,7 +73,7 @@ A app/Services/Mgmt/TelemetryService.php
 A app/Services/Mgmt/TokenService.php
 A app/Services/Mgmt/Verifier.php
 A app/Services/Mgmt/WakeOnLan.php
-M bootstrap/providers.php c47d27ea8d040208089a4bf24bef635277df94dccb4a3c8d4df918a1031fb1b9 d559211429b795a95a49def0c70af1219450c6d8d3d39f60236c11783352a659
+M bootstrap/providers.php c47d27ea8d040208089a4bf24bef635277df94dccb4a3c8d4df918a1031fb1b9,afbb69d6f921363e9f896ed4783cd019472375e5a7bd7f2b5eadf81391bb1744 919d07c7f31c1b772831ec3cce168c6badd157b22e106c9042a8c33d84093eb4
 A config/mgmt.php
 A database/migrations/2026_12_07_000010_create_mgmt_device_tokens_table.php
 A database/migrations/2026_12_07_000020_create_mgmt_jobs_tables.php

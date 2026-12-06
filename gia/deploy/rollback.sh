@@ -7,7 +7,7 @@
 #                       which are unused once the code is gone and make re-applying lossless.
 #
 # Never restarts the container. Restores each backed-up upstream file, deletes the files apply.sh
-# added, clears caches and gracefully reloads php-fpm. /data/mgmt (signing key, packages) is left alone.
+# added, rebuilds the config/route caches with PID 1's environment and gracefully reloads php-fpm. /data/mgmt (signing key, packages) is left alone.
 set -eu
 
 BACKUP=${1:?usage: rollback.sh <backup-dir> [container]}
@@ -55,6 +55,24 @@ if [ -d "$BACKUP/app" ]; then
 fi
 say "restored $restored file(s)"
 
+# 2b. Rebuild caches NOW, while the mgmt classes still exist. The cached config holds app.providers
+#     (from bootstrap/providers.php); deleting MgmtServiceProvider first would leave a cache that
+#     names a missing class, and every request and artisan call would fail.
+HERE=$(cd "$(dirname "$0")" && pwd)
+rebuild() {
+  docker cp "$HERE/rebuild-caches.php" "$CONTAINER:/tmp/gia-rebuild-caches.php"
+  if ! dx php /tmp/gia-rebuild-caches.php; then
+    dx rm -f /tmp/gia-rebuild-caches.php
+    echo "rollback: ERROR: cache rebuild failed; fix and re-run rollback" >&2
+    exit 1
+  fi
+  dx rm -f /tmp/gia-rebuild-caches.php
+  artisan view:clear >/dev/null  # restored blades may carry older mtimes than their compiled copies
+  dx sh -c 'kill -USR2 "$(pgrep -o php-fpm)"'
+}
+rebuild
+say "caches rebuilt without the mgmt provider; php-fpm reloaded"
+
 # 3. Remove the files apply.sh added (and now-empty mgmt directories).
 removed=0
 while read -r f; do
@@ -68,11 +86,9 @@ for d in app/Services/Mgmt/Mail app/Services/Mgmt app/Http/Controllers/Mgmt app/
 done
 say "removed $removed added file(s)"
 
-# 4. Caches + graceful reload. No container restart.
-artisan view:clear
-artisan config:clear
-artisan route:clear
-dx sh -c 'kill -USR2 "$(pgrep -o php-fpm)"'
+# 4. Rebuild once more without the removed files, graceful reload. No container restart.
+#    (Never config:clear/route:clear; caches are rebuilt with PID 1's environment.)
+rebuild
 sleep 2
 left=$(artisan route:list --path=api/mgmt 2>/dev/null | grep -c 'api/mgmt' || true)
 say "api/mgmt routes now: $left (expected 0). php-fpm reloaded; container not restarted."

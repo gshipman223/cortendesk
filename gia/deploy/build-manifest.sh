@@ -5,6 +5,7 @@
 set -eu
 cd "$(dirname "$0")/../.."
 BASE=${BASE:-v1.23.2}
+ALT_BASES=${ALT_BASES:-origin/gia-enrol}
 OUT=gia/deploy/MANIFEST.txt
 sha() { shasum -a 256 | cut -d' ' -f1; }
 {
@@ -12,8 +13,8 @@ sha() { shasum -a 256 | cut -d' ' -f1; }
   echo "# base: $BASE ($(git rev-parse --short "$BASE")); file list and hashes come from the committed tree (git HEAD)"
   echo "# Format:"
   echo "#   A <path>                          new file, copied to /app/<path>"
-  echo "#   M <path> <upstream-sha> <new-sha>  upstream file we change; apply.sh copies it only if the container"
-  echo "#                                     still has the upstream (or already our) version"
+  echo "#   M <path> <base-sha>[,<base-sha>] <new-sha>  upstream file we change; apply.sh copies it only if the"
+  echo "#                                     container has an accepted baseline (v1.23.2 or $ALT_BASES) or ours"
   echo "#   MIGRATION <path>                  run with: php artisan migrate --force --path=<path>"
   echo "#"
   echo "# Not deployed: tests/, docs/, gia/, .gitignore."
@@ -29,7 +30,15 @@ sha() { shasum -a 256 | cut -d' ' -f1; }
   git diff --name-status "$BASE" HEAD | while read -r st path; do
     case "$path" in tests/*|docs/*|gia/*|.gitignore) continue ;; esac
     if [ "$st" = "A" ]; then echo "A $path"
-    elif [ "$st" = "M" ]; then echo "M $path $(git show "$BASE:$path" | sha) $(git show "HEAD:$path" | sha)"
+    elif [ "$st" = "M" ]; then
+      bases=$(git show "$BASE:$path" | sha)
+      for ref in $ALT_BASES; do  # other accepted baselines, e.g. the installer workstream's branch
+        if git cat-file -e "$ref:$path" 2>/dev/null; then
+          alt=$(git show "$ref:$path" | sha)
+          case ",$bases," in *",$alt,"*) ;; *) [ "$alt" = "$(git show "HEAD:$path" | sha)" ] || bases="$bases,$alt" ;; esac
+        fi
+      done
+      echo "M $path $bases $(git show "HEAD:$path" | sha)"
     else echo "UNSUPPORTED $st $path" >&2; exit 1; fi
   done
   git diff --name-only --diff-filter=A "$BASE" HEAD -- 'database/migrations/2026_12_07_*_mgmt_*.php' 'database/migrations/2026_12_07_*_create_mgmt_*.php' | sort -u | sed 's/^/MIGRATION /'

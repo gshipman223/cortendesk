@@ -13,8 +13,9 @@
 #      (paths that did not exist are recorded in NEW_FILES so rollback.sh can remove them)
 #   3. docker cp each file into /app (root:root 0644, like the image)
 #   4. php artisan migrate --force with --path for the mgmt_ migrations ONLY (create-table only)
-#   5. view:clear, config:clear, route:clear, then kill -USR2 the php-fpm master (graceful reload,
-#      needed because the image runs opcache with validate_timestamps=0)
+#   5. view:clear, then rebuild config:cache + route:cache with PID 1's environment (rebuild-caches.php;
+#      APP_KEY etc. exist only there), chown bootstrap/cache to www-data, then kill -USR2 the php-fpm
+#      master (graceful reload, needed because the image runs opcache with validate_timestamps=0)
 #   6. post-checks: mgmt routes registered, migrations ran, signing-key status (public info only)
 set -eu
 
@@ -55,11 +56,13 @@ done
 
 # Upstream files we change: the container must still have the upstream original (then we replace
 # it) or already our version (no-op). Anything else means production overlays that file.
+# The "upstream" column may list several accepted baselines, comma-separated (e.g. v1.23.2 and the
+# installer workstream's gia-enrol version of bootstrap/providers.php).
 grep -E '^M ' "$MANIFEST" | while read -r _ f up ours; do
   have=$(sha_remote "$f")
   local_sha=$(sha_local "$SRC/$f")
   [ "$local_sha" = "$ours" ] || die "$f here does not match MANIFEST (rebuild it with build-manifest.sh)"
-  if [ "$have" = "$up" ]; then say "upstream original present: $f"
+  if [ -n "$have" ] && case ",$up," in *",$have,"*) true ;; *) false ;; esac; then say "known baseline present: $f"
   elif [ "$have" = "$ours" ]; then say "already applied: $f"
   elif [ "${FORCE_OVERLAY:-0}" = 1 ]; then say "WARNING: $f differs from upstream and ours; FORCE_OVERLAY=1 so overwriting"
   else die "$f in the container is neither upstream v1.23.2 nor ours (sha $have). Production overlays it: merge by hand, or FORCE_OVERLAY=1"
@@ -111,15 +114,25 @@ if [ -n "$MIGRATIONS" ]; then
 fi
 
 # ---------------------------------------------------------------- 5. caches + graceful fpm reload
+# view:clear, then REBUILD config + route caches with PID 1's environment (APP_KEY etc. exist only
+# there; see rebuild-caches.php). Never config:clear/route:clear: production runs on those caches.
 run artisan view:clear
-run artisan config:clear
-run artisan route:clear
+if [ "$DRY" = 1 ]; then say "[dry-run] rebuild config:cache + route:cache with PID 1's environment"
+else
+  docker cp "$HERE/rebuild-caches.php" "$CONTAINER:/tmp/gia-rebuild-caches.php"
+  dx php /tmp/gia-rebuild-caches.php || { dx rm -f /tmp/gia-rebuild-caches.php; die "cache rebuild failed (old caches may be partial: re-run apply.sh)"; }
+  dx rm -f /tmp/gia-rebuild-caches.php
+fi
 run dx sh -c 'kill -USR2 "$(pgrep -o php-fpm)"'
 say "php-fpm reloaded (USR2); container not restarted"
 
 # ---------------------------------------------------------------- 6. post-checks
 if [ "$DRY" != 1 ]; then
   sleep 2
+  # The cached config must carry APP_KEY (checked without printing it).
+  dx php -r '$c = @include "/app/bootstrap/cache/config.php"; exit(is_array($c) && ($c["app"]["key"] ?? "") !== "" ? 0 : 1);' \
+    || die "cached config has an empty app.key"
+  say "cached config: app.key set"
   routes=$(artisan route:list --path=api/mgmt 2>/dev/null | grep -c 'api/mgmt' || true)
   [ "$routes" -ge 5 ] || die "expected 5 api/mgmt routes, found $routes"
   say "routes: $routes api/mgmt routes registered"
