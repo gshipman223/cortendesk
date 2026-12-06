@@ -14,7 +14,8 @@
 #   MGMT_PACKAGE_PATH=/data/mgmt/packages     package library (needs space: up to MGMT_PACKAGE_MAX_MB per package)
 #   MGMT_FILES_PATH=/data/mgmt/files          file push/pull storage + chunked-upload scratch
 #   MGMT_ENROLL_HINT=true                     heartbeat asks un-enrolled devices to enrol
-#   Mail: alerts use Settings > SMTP when enabled, else the .env mailer. From rd@giaconsulting.com.au / GIA RD.
+#   Mail: alerts use Settings > Outbound Email (SMTP) only; with it off they are recorded, not mailed
+#         (banner on /mgmt/alerts). MGMT_MAIL_ENV_FALLBACK=true opts in to the .env mailer. From rd@giaconsulting.com.au / GIA RD.
 #
 A app/Console/Commands/MgmtDigest.php
 A app/Console/Commands/MgmtKeygen.php
