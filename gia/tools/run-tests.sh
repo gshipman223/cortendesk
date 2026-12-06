@@ -8,5 +8,5 @@ rsync -a --exclude .git --exclude /vendor --exclude /node_modules --exclude /gia
 # .env from .env.example as upstream CI does (APP_NAME etc.); phpunit.xml's <env> values win.
 sed 's#^APP_KEY=.*#APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=#' .env.example > gia/staging/testenv/.env
 docker run --rm --network gia-mgmt-stg_default -v "$PWD/gia/staging/testenv":/app -w /app \
-  --entrypoint env ghcr.io/marcpope/cortendesk:1.23.2 -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/tmp DB_HOST=db APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+  --entrypoint env ghcr.io/marcpope/cortendesk:1.23.2 -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/tmp MGMT_MAIL_ENV_FALLBACK=true DB_HOST=db APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
   php -d memory_limit=1G vendor/bin/pest "$@"

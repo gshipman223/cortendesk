@@ -88,13 +88,13 @@ return [
 
     /*
     | Mail. Alerts go through the console's own SMTP settings (Settings →
-    | Email) when they are switched on, otherwise through the .env mailer (log
-    | on staging). An empty from address falls back to Settings → Email.
+    | Email) when they are switched on, otherwise NOT sent unless
+    | MGMT_MAIL_ENV_FALLBACK=true (then the .env mailer, log on staging). An empty from address falls back to Settings → Email.
     */
     'mail' => [
         'from_address' => env('MGMT_MAIL_FROM_ADDRESS', 'rd@giaconsulting.com.au'),
         'from_name' => env('MGMT_MAIL_FROM_NAME', 'GIA RD'),
         'subject_prefix' => env('MGMT_MAIL_SUBJECT_PREFIX', '[GIA RD]'),
-        'use_env_mailer_when_smtp_off' => (bool) env('MGMT_MAIL_ENV_FALLBACK', true),
+        'use_env_mailer_when_smtp_off' => (bool) env('MGMT_MAIL_ENV_FALLBACK', false),
     ],
 ];
