@@ -81,9 +81,17 @@ class AgentApiController extends Controller
             return response()->json(['error' => 'unknown_job'], 404);
         }
 
-        $this->jobs->applyReport($job, $request->only([
+        $applied = $this->jobs->applyReport($job, $request->only([
             'state', 'exit_code', 'reason', 'output', 'result', 'progress', 'started_at', 'finished_at',
         ]));
+
+        // A job the console itself signed failing verification on the agent means the stored
+        // payload was altered (DB write) or the signing key changed: as serious as a forged job.
+        $reason = Str::limit((string) $request->input('reason', ''), 100, '');
+        if ($applied && $state === 'rejected' && in_array($reason, ['bad_signature', 'wrong_device'], true)) {
+            ConsoleAudit::system('mgmt.security', "device {$device->rustdesk_id} rejected console job {$job->ulid} ({$job->action}): {$reason}", 'device', $device->rustdesk_id);
+            app(AlertService::class)->securityEvent('admin_action', $device, "Agent rejected a console-signed job ({$reason}): {$job->action} {$job->ulid}", 'rejected_'.$reason);
+        }
 
         return response()->json(['ok' => true]);
     }

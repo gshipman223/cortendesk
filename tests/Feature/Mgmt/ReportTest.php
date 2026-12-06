@@ -111,3 +111,19 @@ it('caps stored output at 64 KiB', function () {
     mgmtReport($this->token, $this->device, $this->job, 'succeeded', ['output' => str_repeat('a', 200 * 1024)]);
     expect(strlen($this->job->fresh()->output))->toBeLessThanOrEqual(64 * 1024 + 64);
 });
+
+it('raises a security event when the agent rejects a console-signed job as tampered or misaddressed', function (string $reason) {
+    mgmtReport($this->token, $this->device, $this->job, 'rejected', ['reason' => $reason])->assertOk();
+    // A replay of the same report does not raise a second one.
+    mgmtReport($this->token, $this->device, $this->job, 'rejected', ['reason' => $reason])->assertOk();
+
+    expect($this->job->fresh())->state->toBe('rejected')->reason->toBe($reason);
+    $audit = ConsoleAudit::where('action', 'mgmt.security')->get();
+    expect($audit)->toHaveCount(1)
+        ->and($audit->first()->summary)->toContain($this->job->ulid)->toContain($reason);
+})->with(['bad_signature', 'wrong_device']);
+
+it('raises no security event for ordinary rejections such as expiry or replay', function (string $reason) {
+    mgmtReport($this->token, $this->device, $this->job, 'rejected', ['reason' => $reason])->assertOk();
+    expect(ConsoleAudit::where('action', 'mgmt.security')->count())->toBe(0);
+})->with(['expired', 'replay', 'not_yet_valid']);

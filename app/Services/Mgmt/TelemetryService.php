@@ -32,7 +32,8 @@ class TelemetryService
             'total' => self::n($d['total'] ?? 0), 'free' => self::n($d['free'] ?? 0),
         ] : null, $data['disks'])));
         $data['users'] = array_values(array_filter(array_map(fn ($u) => is_array($u) ? [
-            'name' => self::s($u['name'] ?? ''), 'session' => self::s($u['session'] ?? ''), 'since' => self::n($u['since'] ?? 0),
+            'name' => self::s($u['name'] ?? ''), 'session' => self::s($u['session'] ?? ''), // null = login time unknown (the agent sends null); never coerce to 0 / 1970.
+            'since' => is_numeric($u['since'] ?? null) && (int) $u['since'] > 0 ? (int) $u['since'] : null,
         ] : null, $data['users'])));
         $data['nics'] = array_values(array_filter(array_map(fn ($n) => is_array($n) ? [
             'name' => self::s($n['name'] ?? ''), 'mac' => strtolower(self::s($n['mac'] ?? '')),

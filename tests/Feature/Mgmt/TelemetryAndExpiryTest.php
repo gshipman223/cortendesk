@@ -107,3 +107,11 @@ it('only cancels jobs that are still queued', function () {
     expect($svc->cancel($a))->toBeTrue()->and($svc->cancel($b))->toBeFalse()
         ->and($a->fresh()->state)->toBe('cancelled')->and($b->fresh()->state)->toBe('sent');
 });
+
+it('keeps an unknown login time as null rather than 1970', function () {
+    test()->withToken($this->token)->postJson('/api/mgmt/telemetry', mgmtBody($this->device, mgmtSample([
+        'users' => [['name' => 'alice', 'session' => 'console', 'since' => null], ['name' => 'bob', 'session' => 'rdp', 'since' => 1796500000], ['name' => 'eve', 'session' => 'x', 'since' => 'junk']],
+    ])))->assertOk();
+
+    expect(array_column(MgmtTelemetryLatest::sole()->data['users'], 'since'))->toBe([null, 1796500000, null]);
+});
