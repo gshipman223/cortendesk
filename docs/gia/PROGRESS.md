@@ -4,6 +4,38 @@
 Branch `gia-mgmt` (base: upstream tag `v1.23.2` = `ghcr.io/marcpope/cortendesk:1.23.2`).
 The log is newest first. Decisions made without asking are marked **Decision**.
 
+## 2026-12-07: UI issues from the real-click staging E2E (client repo `docs/gia/UI-ISSUES.md`)
+
+Fixed in `cd3d4c7`; MANIFEST regenerated in `3f10d1a` (107 files, 6 migrations; bundle `../deploy-bundles/gia-mgmt-deploy-3f10d1a.tgz`). No migrations, upstream files or overlay views touched.
+
+1. **#1 Alert mail off was silent (HIGH).**
+   - `AlertService::mailDeliveryOn()`. With SMTP disabled, `mail()` logs one `Log::warning` a day (cache-throttled; the evaluator runs every minute) and returns false.
+   - `/mgmt/alerts` now shows an "Alert emails are not being sent" banner, with a Settings link for admins. History rows say "not sent (mail off)" or "next digest" instead of `—`.
+   - **Decision:** the `.env` fallback stays **off** (`MGMT_MAIL_ENV_FALLBACK`, opt-in), as instructed. The issue's suggestion to set it to true in the staging compose was deliberately *not* applied.
+   - OPERATOR-GUIDE §1 step 5 and §10 updated.
+2. **#2 Network routes.** The agent sends `routes` as raw text, which is now shown in a scrollable `<pre>`; structured arrays still render as a table. The gateway is shown too.
+3. **#3 Pause state.**
+   - `applyReport` writes `mgmt_paused` as soon as `agent.pause` succeeds, and `DeviceManage::pauseState()` prefers the newer job outcome.
+   - While a pause or resume is in flight, the button shows Pausing… / Resuming…, is disabled, and the server refuses a second toggle.
+   - Banners distinguish a console pause (who, when) from the local kill switch.
+4. **#4 LOW items, all console-side:**
+   - 4a: a failed Send test shows in red;
+   - 4b: the filter width;
+   - 4c: B/KB sizes;
+   - 4d: the 32 MB pull hint;
+   - 4e: generic step-up text;
+   - 4f: banner and resume wording;
+   - 4g: `:Op` capitalisation;
+   - 4h: `trans_choice` for the chart subtitle;
+   - 4i: agent `started_at`/`finished_at` clamped to at least `created_at`/`started_at`.
+
+   §5 extra: log-off and message dialogs warn when telemetry says nobody is logged in.
+5. **Verification.**
+   - `tests/Feature/Mgmt/UiIssuesTest.php` (8 tests). **Full suite: 1252 passed**, 0 failed.
+   - `lang:check`: 2653 keys, no drift.
+   - Staging (`gia/tools/stg-reload.sh`): screenshots `page-alerts.png` (banner, "not sent (mail off)", full-width filter) and `manage-network.png` (device 8 routes in a pre, gateway). No browser errors.
+   - Pause was verified by tests only, so the other session's real agents on staging were not paused.
+
 ## 2026-12-06 (later): follow-ups
 
 1. **Deploy caches (production lesson).**
@@ -64,7 +96,7 @@ The log is newest first. Decisions made without asking are marked **Decision**.
 - **Paused delivery.** "Pause all" still accepts reports and telemetry. `MGMT_ENABLED=false` is the hard stop.
 - **Download budget.** "One-time download authorisation" is implemented as a per-job budget of 5 attempts (`download_max_per_job`), claimed atomically. That survives a dropped connection; a strict single use would strand the install.
 - **Pull limit.** File pulls are capped at 32 MiB in the UI because of nginx `client_max_body_size 32m`. Chunked pull is proposed for v1.2.
-- **Apprise.** Only security events are forwarded, and only when enabled in Settings. Alert mail uses SMTP from Settings when enabled, otherwise the `.env` mailer.
+- **Apprise.** Only security events are forwarded, and only when enabled in Settings. Alert mail uses only Settings → Outbound Email (SMTP) (since 2fde704). The `.env` mailer is opt-in via `MGMT_MAIL_ENV_FALLBACK=true`; with SMTP off the Alerts page says so.
 - **Fast-poll hint.** Not sent, because it would change the wire format. The proposal and the reserved config key are in PROTOCOL-NOTES.md.
 - **Lang.** Labels for actions, states, alert types and similar go through an explicit map (`App\Services\Mgmt\Labels`) instead of building keys dynamically. `lang/<locale>/mgmt.php` exists for all 11 locales with English text and correct plural forms, so upstream `lang:check` stays clean. These need real translations.
 - **Fourth upstream edit.** `app/Livewire/ConsoleAuditList.php` (+2 spread lines) lists the mgmt audit actions in the audit filter. Upstream's ConsoleAuditTest requires every recorded action to be there, and the constant cannot be extended from outside. See UPSTREAM-EDITS.md.
