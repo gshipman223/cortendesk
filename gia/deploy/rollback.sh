@@ -1,0 +1,66 @@
+#!/bin/sh
+# Modified by GIA Consulting: undo gia/deploy/apply.sh from one of its backups.
+#
+#   gia/deploy/rollback.sh gia/deploy/backups/<stamp> [container]
+#   DROP_TABLES=1 ...   also roll back the mgmt_ migrations (DROPS every mgmt_ table and its data:
+#                       jobs, tokens, telemetry, alerts, library metadata). Default keeps the tables,
+#                       which are unused once the code is gone and make re-applying lossless.
+#
+# Never restarts the container. Restores each backed-up upstream file, deletes the files apply.sh
+# added, clears caches and gracefully reloads php-fpm. /data/mgmt (signing key, packages) is left alone.
+set -eu
+
+BACKUP=${1:?usage: rollback.sh <backup-dir> [container]}
+[ -d "$BACKUP" ] || { echo "rollback: no such backup: $BACKUP" >&2; exit 1; }
+BACKUP=$(cd "$BACKUP" && pwd)
+CONTAINER=${2:-$(cat "$BACKUP/CONTAINER" 2>/dev/null || echo cortendesk)}
+say() { printf '%s\n' "rollback: $*"; }
+dx() { docker exec "$CONTAINER" "$@"; }
+artisan() { docker exec -u www-data -w /app "$CONTAINER" php artisan "$@"; }
+
+[ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" = "true" ] || { echo "rollback: container '$CONTAINER' is not running" >&2; exit 1; }
+[ -f "$BACKUP/NEW_FILES" ] && [ -f "$BACKUP/MANIFEST.txt" ] || { echo "rollback: $BACKUP is not an apply.sh backup" >&2; exit 1; }
+say "container $CONTAINER, backup $BACKUP"
+
+# 1. Optional: drop the mgmt tables while the migration files still exist in the container.
+if [ "${DROP_TABLES:-0}" = 1 ]; then
+  set --
+  for m in $(grep -E '^MIGRATION ' "$BACKUP/MANIFEST.txt" | awk '{print $2}'); do
+    case "$m" in database/migrations/2026_12_07_*mgmt_*.php) set -- "$@" "--path=$m" ;; esac
+  done
+  [ $# -gt 0 ] && artisan migrate:reset --force "$@"
+  say "mgmt_ tables dropped"
+fi
+
+# 2. Restore every file that existed before apply.sh (upstream files we changed, if any).
+restored=0
+if [ -d "$BACKUP/app" ]; then
+  for f in $(cd "$BACKUP/app" && find . -type f | sed 's#^\./##'); do
+    docker cp "$BACKUP/app/$f" "$CONTAINER:/app/$f"
+    dx sh -c "chown root:root '/app/$f' && chmod 0644 '/app/$f'"
+    restored=$((restored + 1))
+  done
+fi
+say "restored $restored file(s)"
+
+# 3. Remove the files apply.sh added (and now-empty mgmt directories).
+removed=0
+while read -r f; do
+  [ -n "$f" ] || continue
+  dx rm -f "/app/$f"
+  removed=$((removed + 1))
+done < "$BACKUP/NEW_FILES"
+for d in app/Services/Mgmt/Mail app/Services/Mgmt app/Http/Controllers/Mgmt app/Livewire/Mgmt/Concerns app/Livewire/Mgmt \
+         resources/views/livewire/mgmt/partials resources/views/livewire/mgmt resources/views/mgmt/partials resources/views/mgmt/mail resources/views/mgmt; do
+  dx rmdir "/app/$d" 2>/dev/null || true
+done
+say "removed $removed added file(s)"
+
+# 4. Caches + graceful reload. No container restart.
+artisan view:clear
+artisan config:clear
+artisan route:clear
+dx sh -c 'kill -USR2 "$(pgrep -o php-fpm)"'
+sleep 2
+left=$(artisan route:list --path=api/mgmt 2>/dev/null | grep -c 'api/mgmt' || true)
+say "api/mgmt routes now: $left (expected 0). php-fpm reloaded; container not restarted."
