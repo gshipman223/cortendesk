@@ -48,6 +48,12 @@ final class Access
         if ($user->is_admin) {
             return 'admin';
         }
+        // Client admins (docs/gia/TENANTS.md): admin level, but only ever over their
+        // tenant's devices (Device scopes) and never over the global libraries
+        // (route + Livewire allowlists in App\Services\Tenants).
+        if (\App\Services\Tenants\TenantContext::isClientAdmin($user)) {
+            return 'admin';
+        }
         if (! $user->role_id) {
             return 'none';
         }

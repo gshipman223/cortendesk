@@ -31,6 +31,9 @@ class MgmtServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(config_path('mgmt.php'), 'mgmt');
         $this->app->singleton(Signer::class, fn () => new Signer);
+        // GIA RD multi-tenancy (docs/gia/TENANTS.md) rides on this provider so
+        // bootstrap/providers.php stays byte-identical to production's.
+        $this->app->register(GiaTenantServiceProvider::class);
     }
 
     public function boot(): void

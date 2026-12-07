@@ -260,6 +260,10 @@ class User extends Authenticatable
         if ($this->is_admin) {
             return true;
         }
+        // Modified by GIA Consulting: client admins' areas are computed per tenant (docs/gia/TENANTS.md).
+        if (($giaLevel = \App\Services\Tenants\TenantContext::levelFor($this, $resource)) !== null) {
+            return Permissions::satisfies($giaLevel, $level);
+        }
 
         return $this->role
             ? $this->role->allows($resource, $level)
@@ -271,6 +275,10 @@ class User extends Authenticatable
     {
         if ($this->is_admin) {
             return 'rw';
+        }
+        // Modified by GIA Consulting: client admins' areas are computed per tenant (docs/gia/TENANTS.md).
+        if (($giaLevel = \App\Services\Tenants\TenantContext::levelFor($this, $resource)) !== null) {
+            return $giaLevel;
         }
 
         return $this->role
@@ -295,6 +303,11 @@ class User extends Authenticatable
      */
     public function accessibleDeviceGroupIds(): array
     {
+        // Modified by GIA Consulting: a client admin reaches exactly its tenant's device groups (docs/gia/TENANTS.md).
+        if (($giaGroups = \App\Services\Tenants\TenantContext::deviceGroupIdsFor($this)) !== null) {
+            return $giaGroups;
+        }
+
         $direct = $this->deviceGroups()->pluck('device_groups.id');
 
         $viaGroups = DB::table('device_group_user_group')

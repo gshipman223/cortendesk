@@ -1,0 +1,24 @@
+{{-- Modified by GIA Consulting: GIA RD multi-tenancy, a client admin's own tenant. --}}
+@extends('layouts.app')
+
+@section('title', $tenant->name)
+@section('subtitle', __('gia_tenants.my_tenant'))
+
+@section('content')
+    <div class="card">
+        <div class="rd-toolbar"><div class="me-auto"><h5 class="mb-0">{{ $tenant->name }}</h5><span class="fs-13 text-muted">{{ __('gia_tenants.my_tenant_hint') }}</span></div></div>
+        <div class="card-body">
+            <div class="row g-3">
+                @foreach (['devices' => 'ri-computer-line', 'users' => 'ri-user-line', 'device_groups' => 'ri-folder-line', 'admins' => 'ri-shield-user-line'] as $k => $icon)
+                    <div class="col-6 col-md-3"><div class="border rounded p-3"><div class="text-muted fs-13"><i class="{{ $icon }} me-1"></i>{{ __('gia_tenants.count_'.$k) }}</div><div class="fs-3 fw-semibold">{{ $counts[$k] }}</div></div></div>
+                @endforeach
+            </div>
+            <div class="mt-3 d-flex flex-wrap gap-2">
+                <a href="{{ route('devices') }}" class="btn btn-light"><i class="ri-computer-line me-1"></i>{{ __('common.devices') }}</a>
+                <a href="{{ route('users') }}" class="btn btn-light"><i class="ri-user-settings-line me-1"></i>{{ __('common.users') }}</a>
+                <a href="{{ route('mgmt.jobs') }}" class="btn btn-light"><i class="ri-list-check-3 me-1"></i>{{ __('mgmt.nav_jobs') }}</a>
+                <a href="{{ route('downloads.index') }}" class="btn btn-light"><i class="ri-download-cloud-line me-1"></i>{{ __('gia_tenants.downloads') }}</a>
+            </div>
+        </div>
+    </div>
+@endsection
