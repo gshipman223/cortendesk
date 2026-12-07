@@ -27,6 +27,8 @@ A app/Http/Controllers/Mgmt/AgentApiController.php
 A app/Http/Controllers/Mgmt/ConsoleController.php
 A app/Http/Middleware/GiaTenantGate.php
 M app/Livewire/ConsoleAuditList.php 2a91e79d6863745aca84985c37ef6ff3b79b62ffd66a3f2bbe1265f568c3e467 241939e00c5db355fb541822c0c6f1f28035010d95c2087b9f67efc71126d28e
+A app/Livewire/GiaTenantGroups.php
+A app/Livewire/GiaTenantRoles.php
 A app/Livewire/GiaTenants.php
 A app/Livewire/Mgmt/Alerts.php
 A app/Livewire/Mgmt/Concerns/CreatesJobs.php
@@ -81,8 +83,10 @@ A app/Services/Mgmt/Verifier.php
 A app/Services/Mgmt/WakeOnLan.php
 A app/Services/Tenants/LivewireGuard.php
 A app/Services/Tenants/TenantContext.php
+A app/Services/Tenants/TenantGroups.php
 A app/Services/Tenants/TenantManager.php
 A app/Services/Tenants/TenantPolicy.php
+A app/Services/Tenants/TenantRoles.php
 A app/Services/Tenants/TenantScopes.php
 A app/Services/Tenants/TenantUi.php
 A app/Services/Tenants/TenantWriteGuard.php
@@ -98,6 +102,8 @@ A database/migrations/2026_12_07_200010_gia_tenant_tenants.php
 A database/migrations/2026_12_07_200020_gia_tenant_device_groups.php
 A database/migrations/2026_12_07_200030_gia_tenant_user_groups.php
 A database/migrations/2026_12_07_200040_gia_tenant_admins.php
+A database/migrations/2026_12_07_200050_gia_tenant_roles.php
+A database/migrations/2026_12_07_200060_gia_tenant_role_users.php
 A lang/de/gia_tenants.php
 A lang/de/mgmt.php
 A lang/en/gia_tenants.php
@@ -122,12 +128,16 @@ A lang/sk/gia_tenants.php
 A lang/sk/mgmt.php
 A lang/zh_CN/gia_tenants.php
 A lang/zh_CN/mgmt.php
+A resources/views/gia-tenants/groups.blade.php
 A resources/views/gia-tenants/index.blade.php
 A resources/views/gia-tenants/my-tenant.blade.php
 A resources/views/gia-tenants/partials/admin-nav.blade.php
 A resources/views/gia-tenants/partials/badge.blade.php
+A resources/views/gia-tenants/roles.blade.php
 M resources/views/livewire/device-detail.blade.php 2e53c81bf1121f576439edcd6508b6c80732b643f1ffafc11e4ffe48e575580a c3212b9dfec8b738d2edbc5ddcb5c63bceedbaa45c93cba971d8b12c3fc6c3c4
 M resources/views/livewire/device-list.blade.php c897f34babd8181812ee2ee6b5ae482e3ddf4d0de98d1e1f14a9dfa37b7f0aca bf3be967501afce0ba1f69e9d06b5a00143c36ec33f05c9274e8d1fd3e8250f4
+A resources/views/livewire/gia-tenant-groups.blade.php
+A resources/views/livewire/gia-tenant-roles.blade.php
 A resources/views/livewire/gia-tenants.blade.php
 A resources/views/livewire/mgmt/alerts.blade.php
 A resources/views/livewire/mgmt/device-manage.blade.php
@@ -168,3 +178,5 @@ MIGRATION database/migrations/2026_12_07_200010_gia_tenant_tenants.php
 MIGRATION database/migrations/2026_12_07_200020_gia_tenant_device_groups.php
 MIGRATION database/migrations/2026_12_07_200030_gia_tenant_user_groups.php
 MIGRATION database/migrations/2026_12_07_200040_gia_tenant_admins.php
+MIGRATION database/migrations/2026_12_07_200050_gia_tenant_roles.php
+MIGRATION database/migrations/2026_12_07_200060_gia_tenant_role_users.php
