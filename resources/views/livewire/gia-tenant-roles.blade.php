@@ -107,9 +107,9 @@
                             </div>
                             <h6>{{ __('gia_tenants.mgmt_rights') }}</h6>
                             <div class="row g-2">
-                                @foreach (['manage', 'scripts', 'software'] as $res)
+                                @foreach (['manage' => __('gia_tenants.rmm_manage'), 'scripts' => __('gia_tenants.rmm_scripts'), 'software' => __('gia_tenants.rmm_software')] as $res => $resLabel)
                                     <div class="col-md-4">
-                                        <label class="form-label" for="tr-m-{{ $res }}">{{ __('gia_tenants.rmm_'.$res) }}</label>
+                                        <label class="form-label" for="tr-m-{{ $res }}">{{ $resLabel }}</label>
                                         <select id="tr-m-{{ $res }}" class="form-select form-select-sm" wire:model="mgmt.{{ $res }}">
                                             @foreach ($mgmtLevels as $lvl)<option value="{{ $lvl }}">{{ $lvl }}</option>@endforeach
                                         </select>

@@ -211,9 +211,10 @@ final class TenantGroups
                 $group = DeviceGroup::findOrFail($id);
                 // Every device, trashed included, goes to the parent: never out of the tenant.
                 Device::withTrashed()->where('device_group_id', $id)->update(['device_group_id' => $parent]);
-                DB::table('device_group_user')->where('device_group_id', $id)->delete();
-                DB::table('device_group_user_group')->where('device_group_id', $id)->delete();
-                GroupAccess::purgeFor(GroupAccess::TARGET_DEVICE_GROUP, $id);
+                // Grant cleanups only when there is something to clean (each is a checked write).
+                self::deleteIfAny(DB::table('device_group_user')->where('device_group_id', $id));
+                self::deleteIfAny(DB::table('device_group_user_group')->where('device_group_id', $id));
+                self::purgeAccess(GroupAccess::TARGET_DEVICE_GROUP, $id);
             } else {
                 $group = UserGroup::findOrFail($id);
                 $members = DB::table('user_group_user')->where('user_group_id', $id)->pluck('user_id')->map(fn ($u) => (int) $u)->all();
@@ -221,9 +222,9 @@ final class TenantGroups
                 foreach (array_diff($members, $inParent) as $u) {
                     DB::table('user_group_user')->insert(['user_id' => $u, 'user_group_id' => $parent]);
                 }
-                DB::table('user_group_user')->where('user_group_id', $id)->delete();
-                DB::table('device_group_user_group')->where('user_group_id', $id)->delete();
-                GroupAccess::purgeFor(GroupAccess::ACCESSOR_USER_GROUP, $id);
+                self::deleteIfAny(DB::table('user_group_user')->where('user_group_id', $id));
+                self::deleteIfAny(DB::table('device_group_user_group')->where('user_group_id', $id));
+                self::purgeAccess(GroupAccess::ACCESSOR_USER_GROUP, $id);
             }
             $name = $group->name;
             // Children of THIS group (none: checked above) would otherwise be re-hung by the FK.
@@ -268,6 +269,24 @@ final class TenantGroups
     }
 
     // ------------------------------------------------------------ helpers --
+
+    private static function deleteIfAny(\Illuminate\Database\Query\Builder $q): void
+    {
+        if ((clone $q)->exists()) {
+            $q->delete();
+        }
+    }
+
+    private static function purgeAccess(string $type, int $id): void
+    {
+        $any = GroupAccess::query()
+            ->where(fn ($q) => $q->where('accessor_type', $type)->where('accessor_id', $id))
+            ->orWhere(fn ($q) => $q->where('target_type', $type)->where('target_id', $id))
+            ->exists();
+        if ($any) {
+            GroupAccess::purgeFor($type, $id);
+        }
+    }
 
     /**
      * The tenant session that may write groups: a client admin, or a role

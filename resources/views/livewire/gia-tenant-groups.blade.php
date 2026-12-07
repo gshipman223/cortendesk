@@ -84,7 +84,13 @@
                 <div class="modal-content">
                     <form wire:submit="submit">
                         <div class="modal-header">
-                            <h5 class="modal-title">{{ __('gia_tenants.form_'.$form) }}</h5>
+                            <h5 class="modal-title">{{ match ($form) {
+                                'create' => __('gia_tenants.form_create'),
+                                'rename' => __('gia_tenants.form_rename'),
+                                'move' => __('gia_tenants.form_move'),
+                                'moveDevice' => __('gia_tenants.form_move_device'),
+                                default => __('gia_tenants.form_move_user'),
+                            } }}</h5>
                             <button type="button" class="btn-close" wire:click="closeForm" aria-label="{{ __('common.close') }}"></button>
                         </div>
                         <div class="modal-body">
