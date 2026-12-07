@@ -273,8 +273,56 @@ Roll layers back in reverse order. `make-bundle.sh` takes `BUNDLE_PREFIX`.
 
 ## Progress
 
-- 2026-12-07 `96225ed`: tables, TenantContext, the four enforcement layers, Tenants page, User.php hooks, first tests.
-- (later commits: see the end of this file)
+Phase 1 is complete. Branch `gia-tenants` is pushed to origin and not merged into `gia-mgmt` or `main`.
+
+**Commits**
+- `96225ed`: tables, TenantContext, the four enforcement layers, Tenants page, User.php hooks, first tests.
+- `002d1d1`: isolation test suite, alert fix (admin-action alerts now fire for client-admin actions), deploy kit for the `gia_tenant_` layer, this file.
+- `0c97817`: MANIFEST regenerated (141 files, 10 migrations incl. the 4 `gia_tenant_` ones); UPSTREAM-EDITS and OVERLAY-CHANGES.
+- The final commit adds `gia/deploy/tenant-smoke.php` and these results.
+
+**Bundle**
+- `~/code/gia-mgmt/deploy-bundles/gia-tenants-deploy-0c97817.tgz`
+- sha256 `bd7d90b8e9ec15f5878070e4c0b15ed0d7d4acb15b8850a400d1212a20b8eee3`
+- Built from `0c97817`, so it does not contain `tenant-smoke.php`. To use the script, copy it into the container from the repo, as shown in its header.
+
+**Tests** (`gia/tools/run-tests.sh`, full suite)
+- Result: **1279 passed, 0 failed (6702 assertions)**, 128.9 s.
+- Of these, 27 are tenant isolation tests in `tests/Feature/GiaTenants/`:
+  - RouteAllowlist: 6
+  - DirectAccess: 5
+  - LivewireGuard: 11
+  - WriteGuardAndAdmin: 5
+
+**Rehearsal** (prod copy `prod-dump-20261207-1119.sql.gz`, container `gia-mgmt-reh`; production was not touched)
+1. Replaced the dump, then `docker compose down -v` and `up -d`. The container came up healthy.
+2. `apply.sh --dry-run` reported 141 files and 10 migrations, all run by `--path`.
+3. Real apply:
+   - backed up 5 existing files, added 136;
+   - the 4 `gia_tenant_` migrations ran as create-table only;
+   - caches were rebuilt;
+   - 5 api/mgmt routes and 2 `gia.*` routes registered;
+   - restarts=0.
+4. `tenant-smoke.php`: **41/41 PASS**. It covers:
+   - a throwaway pair of tenants, a client admin and devices;
+   - own device and user visible, other tenant's device and user 404;
+   - 9 admin-only areas 403;
+   - web client allowed for its own peer, 403 for another tenant's peer, an existing prod peer, and no id;
+   - no stored SMTP/OIDC/backup secret in any of 12 allowed pages;
+   - write guard refused 4/4 out-of-tenant writes;
+   - super-admin unchanged;
+   - cleanup left 0 rows behind.
+5. `DROP_TABLES=1 rollback.sh` was clean:
+   - `providers.php` and `User.php` are back to their stock hashes (`c47d27…`, `d8b6f743…`);
+   - 0 gia_tenant/mgmt files, tables or routes;
+   - core tables intact;
+   - login 200, restarts=0.
+   - Note: on this prod copy the mgmt tables were also dropped, because the mgmt migration files were new to that container. That is expected for `DROP_TABLES=1`. On the live server, run rollback **without** `DROP_TABLES` unless you want to drop the tables.
+   - `migrate:reset --path` prints "Migration not found" for every stock migration. This is noise: it does not touch them.
+6. Re-apply was clean, the smoke ran 41/41 PASS again, login 200, restarts=0.
+7. Ran `docker compose down -v`. The rehearsal has been removed.
+
+**Upstream edits:** `app/Models/User.php` only (three marked hooks, +13 lines). It is listed in `UPSTREAM-EDITS.md` and recorded as an `M` line in MANIFEST with base and ours hashes. `bootstrap/providers.php` is not changed by this layer: the tenant provider is registered from `MgmtServiceProvider`.
 
 ## Not done / known limits (phase 1)
 
