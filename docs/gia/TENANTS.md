@@ -501,7 +501,7 @@ A role holder's `/my-tenant` page shows only the links its role allows.
 | `6f9ab71` | Tenant-role tests; lang keys; grant cleanup only when rows exist |
 | `bff0e48` | `gia/deploy/tenant-smoke-p23.php`; apply.sh route post-check; smoke scripts shipped in the bundle |
 | `ed6b69b` | MANIFEST regenerated: 151 files, 12 migrations including `gia_tenant_roles` and `gia_tenant_role_users` |
-| (this commit) | This documentation |
+| `66a7991` | This documentation (TENANTS.md phases 2-3, UPSTREAM-EDITS) |
 
 ### Tests (`gia/tools/run-tests.sh`, full suite)
 
