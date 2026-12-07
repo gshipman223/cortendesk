@@ -9,8 +9,13 @@
         <div class="rd-toolbar"><div class="me-auto"><h5 class="mb-0">{{ $tenant->name }}</h5><span class="fs-13 text-muted">{{ __('gia_tenants.my_tenant_hint') }}</span></div></div>
         <div class="card-body">
             <div class="row g-3">
-                @foreach (['devices' => 'ri-computer-line', 'users' => 'ri-user-line', 'device_groups' => 'ri-folder-line', 'admins' => 'ri-shield-user-line'] as $k => $icon)
-                    <div class="col-6 col-md-3"><div class="border rounded p-3"><div class="text-muted fs-13"><i class="{{ $icon }} me-1"></i>{{ __('gia_tenants.count_'.$k) }}</div><div class="fs-3 fw-semibold">{{ $counts[$k] }}</div></div></div>
+                @foreach ([
+                    'devices' => ['ri-computer-line', __('gia_tenants.count_devices')],
+                    'users' => ['ri-user-line', __('gia_tenants.count_users')],
+                    'device_groups' => ['ri-folder-line', __('gia_tenants.count_device_groups')],
+                    'admins' => ['ri-shield-user-line', __('gia_tenants.count_admins')],
+                ] as $k => [$icon, $label])
+                    <div class="col-6 col-md-3"><div class="border rounded p-3"><div class="text-muted fs-13"><i class="{{ $icon }} me-1"></i>{{ $label }}</div><div class="fs-3 fw-semibold">{{ $counts[$k] }}</div></div></div>
                 @endforeach
             </div>
             <div class="mt-3 d-flex flex-wrap gap-2">

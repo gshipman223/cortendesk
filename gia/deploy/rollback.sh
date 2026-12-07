@@ -2,9 +2,11 @@
 # Modified by GIA Consulting: undo gia/deploy/apply.sh from one of its backups.
 #
 #   gia/deploy/rollback.sh gia/deploy/backups/<stamp> [container]
-#   DROP_TABLES=1 ...   also roll back the mgmt_ migrations (DROPS every mgmt_ table and its data:
-#                       jobs, tokens, telemetry, alerts, library metadata). Default keeps the tables,
-#                       which are unused once the code is gone and make re-applying lossless.
+#   DROP_TABLES=1 ...   also roll back the migrations this apply ADDED (mgmt_ and/or gia_tenant_ tables and
+#                       their data: jobs, tokens, telemetry, alerts, library metadata, tenants and client
+#                       admins). Default keeps the tables, which are unused once the code is gone and make
+#                       re-applying lossless. Upstream groups/devices/users are never touched.
+#   Layers: roll back in reverse order of applying (tenants bundle first, then remote management).
 #
 # Never restarts the container. Restores each backed-up upstream file, deletes the files apply.sh
 # added, rebuilds the config/route caches with PID 1's environment and gracefully reloads php-fpm. /data/mgmt (signing key, packages) is left alone.
@@ -25,6 +27,10 @@ say "container $CONTAINER, backup $BACKUP"
 # A backup taken by a repeat apply.sh holds OUR files, not upstream ones: restoring it would undo
 # nothing. Only a pre-apply baseline is valid (its upstream files hash to the manifest's upstream sha).
 sha() { shasum -a 256 "$1" 2>/dev/null | cut -d' ' -f1 || sha256sum "$1" | cut -d' ' -f1; }
+# A backup whose apply added files (NEW_FILES non-empty) is the baseline for exactly that apply,
+# even when an upstream file it lists was already ours from an earlier layer (e.g. bootstrap/providers.php
+# when the tenants bundle is applied on top of remote management): rolling it back peels off that layer.
+[ -s "$BACKUP/NEW_FILES" ] && ALLOW_NON_BASELINE=1
 grep -E '^M ' "$BACKUP/MANIFEST.txt" | while read -r _ f up ours; do
   [ -f "$BACKUP/app/$f" ] || continue
   if [ "$(sha "$BACKUP/app/$f")" = "$ours" ] && [ "${ALLOW_NON_BASELINE:-0}" != 1 ]; then
@@ -34,14 +40,15 @@ grep -E '^M ' "$BACKUP/MANIFEST.txt" | while read -r _ f up ours; do
   fi
 done
 
-# 1. Optional: drop the mgmt tables while the migration files still exist in the container.
+# 1. Optional: drop the tables of the migrations THIS apply added (mgmt_ and/or gia_tenant_), while the
+#    migration files still exist in the container. Migrations of an earlier layer are left alone.
 if [ "${DROP_TABLES:-0}" = 1 ]; then
   set --
   for m in $(grep -E '^MIGRATION ' "$BACKUP/MANIFEST.txt" | awk '{print $2}'); do
-    case "$m" in database/migrations/2026_12_07_*mgmt_*.php) set -- "$@" "--path=$m" ;; esac
+    grep -qx "$m" "$BACKUP/NEW_FILES" || continue
+    case "$m" in database/migrations/2026_12_07_*mgmt_*.php|database/migrations/2026_12_07_2*_gia_tenant_*.php) set -- "$@" "--path=$m" ;; esac
   done
-  [ $# -gt 0 ] && artisan migrate:reset --force "$@"
-  say "mgmt_ tables dropped"
+  if [ $# -gt 0 ]; then artisan migrate:reset --force "$@"; say "dropped the tables of $# migration(s) this apply added"; fi
 fi
 
 # 2. Restore every file that existed before apply.sh (upstream files we changed, if any).
@@ -80,7 +87,8 @@ while read -r f; do
   dx rm -f "/app/$f"
   removed=$((removed + 1))
 done < "$BACKUP/NEW_FILES"
-for d in app/Services/Mgmt/Mail app/Services/Mgmt app/Http/Controllers/Mgmt app/Livewire/Mgmt/Concerns app/Livewire/Mgmt \
+for d in app/Services/Tenants resources/views/gia-tenants/partials resources/views/gia-tenants \
+         app/Services/Mgmt/Mail app/Services/Mgmt app/Http/Controllers/Mgmt app/Livewire/Mgmt/Concerns app/Livewire/Mgmt \
          resources/views/livewire/mgmt/partials resources/views/livewire/mgmt resources/views/mgmt/partials resources/views/mgmt/mail resources/views/mgmt; do
   dx rmdir "/app/$d" 2>/dev/null || true
 done
@@ -91,4 +99,5 @@ say "removed $removed added file(s)"
 rebuild
 sleep 2
 left=$(artisan route:list --path=api/mgmt 2>/dev/null | grep -c 'api/mgmt' || true)
-say "api/mgmt routes now: $left (expected 0). php-fpm reloaded; container not restarted."
+t=$(artisan route:list --name=gia. 2>/dev/null | grep -c 'gia\.' || true)
+say "api/mgmt routes now: $left; gia.* (tenants) routes now: $t (0 when that layer was rolled back). php-fpm reloaded; container not restarted."

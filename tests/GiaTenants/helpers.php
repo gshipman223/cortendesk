@@ -116,6 +116,12 @@ function giaActAs(User $user): void
     }
 }
 
+/** Run test bookkeeping/assertions outside any client-admin context. */
+function giaRoot(callable $fn): mixed
+{
+    return TenantContext::get()->withoutTenant($fn);
+}
+
 /** Assert no seeded secret (plain or as stored) appears in a response body. */
 function giaAssertNoSecrets(TestResponse|string $response): void
 {

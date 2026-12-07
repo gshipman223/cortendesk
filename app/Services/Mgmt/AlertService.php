@@ -64,6 +64,15 @@ class AlertService
 
     public function securityEvent(string $type, Device $device, string $message, ?string $value = null): void
     {
+        // Raised by a client admin's action (docs/gia/TENANTS.md)? The rules are global and
+        // the event is system bookkeeping, so evaluate outside the tenant scope: the
+        // super-admins' "admin action" alerts must fire for client admins too.
+        $ctx = \App\Services\Tenants\TenantContext::get();
+        if ($ctx->active()) {
+            $ctx->withoutTenant(fn () => $this->securityEvent($type, $device, $message, $value));
+
+            return;
+        }
         try {
             foreach ($this->rulesFor($type, $device) as $rule) {
                 $this->oneShot($rule, $device, $message, $value);

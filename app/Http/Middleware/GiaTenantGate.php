@@ -94,6 +94,15 @@ class GiaTenantGate
         return $next($request);
     }
 
+    /**
+     * The response has been sent (streamed downloads included): drop the
+     * client-admin context so nothing after the request runs scoped as it.
+     */
+    public function terminate(Request $request, Response $response): void
+    {
+        TenantContext::get()->deactivate();
+    }
+
     /** Per-route argument checks for allowlisted routes that name a device or an upload kind. */
     private function checkRouteArguments(string $name, Request $request, TenantContext $ctx): void
     {

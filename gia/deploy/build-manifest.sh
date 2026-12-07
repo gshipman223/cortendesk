@@ -1,11 +1,12 @@
 #!/bin/sh
 # Modified by GIA Consulting: regenerate gia/deploy/MANIFEST.txt from git (run on the dev Mac, never on prod).
+# Covers GIA RD remote management (mgmt_*) and multi-tenancy phase 1 (gia_tenant_*, docs/gia/TENANTS.md).
 # Lists every file this branch adds or changes relative to the upstream tag, as paths relative to /app.
 # Upstream files we modify carry both hashes so apply.sh can refuse to clobber a production overlay.
 set -eu
 cd "$(dirname "$0")/../.."
 BASE=${BASE:-v1.23.2}
-ALT_BASES=${ALT_BASES:-origin/gia-enrol}
+ALT_BASES=${ALT_BASES:-origin/gia-enrol origin/gia-mgmt}
 OUT=gia/deploy/MANIFEST.txt
 sha() { shasum -a 256 | cut -d' ' -f1; }
 {
@@ -42,6 +43,7 @@ sha() { shasum -a 256 | cut -d' ' -f1; }
       echo "M $path $bases $(git show "HEAD:$path" | sha)"
     else echo "UNSUPPORTED $st $path" >&2; exit 1; fi
   done
-  git diff --name-only --diff-filter=A "$BASE" HEAD -- 'database/migrations/2026_12_07_*_mgmt_*.php' 'database/migrations/2026_12_07_*_create_mgmt_*.php' | sort -u | sed 's/^/MIGRATION /'
+  git diff --name-only --diff-filter=A "$BASE" HEAD -- 'database/migrations/2026_12_07_*_mgmt_*.php' 'database/migrations/2026_12_07_*_create_mgmt_*.php' \
+    'database/migrations/2026_12_07_2*_gia_tenant_*.php' | sort -u | sed 's/^/MIGRATION /'
 } > "$OUT"
 echo "wrote $OUT: $(grep -c '^[AM] ' "$OUT") files, $(grep -c '^MIGRATION ' "$OUT") migrations"

@@ -108,3 +108,24 @@ it('leaves super-admins and ordinary users on their usual routes', function () {
         ->and($w->plain->consoleAllows('device', 'rw'))->toBeTrue()
         ->and($w->plain->accessibleDeviceGroupIds())->toBe([]);
 });
+
+it('never returns a secret or another tenant\'s rows from any Livewire round-trip on the allowed pages', function () {
+    $w = giaWorld();
+    $this->actingAs($w->caA);
+    $n = 0;
+    foreach ([route('overview'), route('account'), route('devices'), route('devices.show', $w->dA->id), route('users'), route('users.show', $w->uA->id),
+        route('address-books'), route('groups'), route('logs.connections'), route('logs.file-transfers'), route('logs.alarms'), route('logs.logins'),
+        route('logs.console'), route('mgmt.jobs'), route('mgmt.packages'), route('mgmt.scripts')] as $url) {
+        preg_match_all('/wire:snapshot="([^"]+)"/', (string) $this->get($url)->getContent(), $m);
+        foreach ($m[1] as $raw) {
+            $r = giaLivewire(json_decode(html_entity_decode($raw, ENT_QUOTES), true), [['$refresh']]);
+            $r->assertOk();
+            giaAssertNoSecrets($r);
+            foreach (['BRAVO-PC-1', 'GLOBAL-PC-1', 'bravo-bob', 'root-admin', 'ca-bravo'] as $foreign) {
+                expect(str_contains((string) $r->getContent(), $foreign))->toBeFalse("{$url} round-trip shows {$foreign}");
+            }
+            $n++;
+        }
+    }
+    expect($n)->toBeGreaterThan(15);
+});
