@@ -12,7 +12,8 @@
 #   2. back up every target path from the container to gia/deploy/backups/<UTC timestamp>/
 #      (paths that did not exist are recorded in NEW_FILES so rollback.sh can remove them)
 #   3. docker cp each file into /app (root:root 0644, like the image)
-#   4. php artisan migrate --force with --path for the mgmt_ and gia_tenant_ migrations ONLY (create-table only)
+#   4. php artisan migrate --force with --path for the mgmt_ and gia_tenant_ migrations ONLY (create-table only;
+#      tenants phases 2-3 add gia_tenant_roles + gia_tenant_role_users, applied on top of phase 1 the same way)
 #   5. view:clear, then rebuild config:cache + route:cache with PID 1's environment (rebuild-caches.php;
 #      APP_KEY etc. exist only there), chown bootstrap/cache to www-data, then kill -USR2 the php-fpm
 #      master (graceful reload, needed because the image runs opcache with validate_timestamps=0)
@@ -138,8 +139,11 @@ if [ "$DRY" != 1 ]; then
   say "routes: $routes api/mgmt routes registered"
   artisan migrate:status 2>/dev/null | grep -E 'mgmt_|gia_tenant_' | sed 's/^/apply: /' || true
   if grep -q '^MIGRATION .*gia_tenant_' "$MANIFEST"; then
+    want=2
+    # Phases 2-3 (sub-groups, tenant roles) add gia.tenant-groups and gia.tenant-roles.
+    grep -q '^MIGRATION .*gia_tenant_roles' "$MANIFEST" && want=4
     t=$(artisan route:list --name=gia. 2>/dev/null | grep -c 'gia\.' || true)
-    [ "$t" -ge 2 ] || die "expected the gia.tenants + gia.my-tenant routes, found $t"
+    [ "$t" -ge "$want" ] || die "expected $want gia.* routes (tenants, my-tenant[, tenant-groups, tenant-roles]), found $t"
     say "tenants: $t gia.* routes registered (Tenants page: /tenants, super-admins only)"
   fi
   if artisan mgmt:pubkey >/dev/null 2>&1; then

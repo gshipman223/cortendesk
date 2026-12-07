@@ -1,6 +1,6 @@
 #!/bin/sh
 # Modified by GIA Consulting: regenerate gia/deploy/MANIFEST.txt from git (run on the dev Mac, never on prod).
-# Covers GIA RD remote management (mgmt_*) and multi-tenancy phase 1 (gia_tenant_*, docs/gia/TENANTS.md).
+# Covers GIA RD remote management (mgmt_*) and multi-tenancy phases 1-3 (gia_tenant_*, docs/gia/TENANTS.md).
 # Lists every file this branch adds or changes relative to the upstream tag, as paths relative to /app.
 # Upstream files we modify carry both hashes so apply.sh can refuse to clobber a production overlay.
 set -eu
