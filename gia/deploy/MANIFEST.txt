@@ -3,7 +3,7 @@
 # Format:
 #   A <path>                          new file, copied to /app/<path>
 #   M <path> <base-sha>[,<base-sha>] <new-sha>  upstream file we change; apply.sh copies it only if the
-#                                     container has an accepted baseline (v1.23.2 or origin/gia-enrol) or ours
+#                                     container has an accepted baseline (v1.23.2 or origin/gia-enrol origin/gia-mgmt) or ours
 #   MIGRATION <path>                  run with: php artisan migrate --force --path=<path>
 #
 # Not deployed: tests/, docs/, gia/, .gitignore.
@@ -25,7 +25,9 @@ A app/Console/Commands/MgmtTick.php
 A app/Console/Commands/MgmtVectors.php
 A app/Http/Controllers/Mgmt/AgentApiController.php
 A app/Http/Controllers/Mgmt/ConsoleController.php
+A app/Http/Middleware/GiaTenantGate.php
 M app/Livewire/ConsoleAuditList.php 2a91e79d6863745aca84985c37ef6ff3b79b62ffd66a3f2bbe1265f568c3e467 241939e00c5db355fb541822c0c6f1f28035010d95c2087b9f67efc71126d28e
+A app/Livewire/GiaTenants.php
 A app/Livewire/Mgmt/Alerts.php
 A app/Livewire/Mgmt/Concerns/CreatesJobs.php
 A app/Livewire/Mgmt/DeviceManage.php
@@ -34,6 +36,7 @@ A app/Livewire/Mgmt/Jobs.php
 A app/Livewire/Mgmt/Packages.php
 A app/Livewire/Mgmt/Scripts.php
 A app/Livewire/Mgmt/Settings.php
+A app/Models/GiaTenant.php
 A app/Models/MgmtAlertEvent.php
 A app/Models/MgmtAlertRule.php
 A app/Models/MgmtAlertState.php
@@ -51,7 +54,9 @@ A app/Models/MgmtSetting.php
 A app/Models/MgmtTelemetryHistory.php
 A app/Models/MgmtTelemetryLatest.php
 A app/Models/MgmtUpload.php
+M app/Models/User.php d8b6f74323f75c0118d3194224b37151a5395257106799ff24ad9c951157d9b5 39ce6947d6b3094ed02ef6591470f85b2997e19fd03886a4414999ca2431a1a8
 A app/Providers/GiaEnrolServiceProvider.php
+A app/Providers/GiaTenantServiceProvider.php
 A app/Providers/MgmtServiceProvider.php
 A app/Services/GiaPresetEnrolment.php
 A app/Services/Mgmt/Access.php
@@ -74,6 +79,13 @@ A app/Services/Mgmt/TelemetryService.php
 A app/Services/Mgmt/TokenService.php
 A app/Services/Mgmt/Verifier.php
 A app/Services/Mgmt/WakeOnLan.php
+A app/Services/Tenants/LivewireGuard.php
+A app/Services/Tenants/TenantContext.php
+A app/Services/Tenants/TenantManager.php
+A app/Services/Tenants/TenantPolicy.php
+A app/Services/Tenants/TenantScopes.php
+A app/Services/Tenants/TenantUi.php
+A app/Services/Tenants/TenantWriteGuard.php
 M bootstrap/providers.php c47d27ea8d040208089a4bf24bef635277df94dccb4a3c8d4df918a1031fb1b9,afbb69d6f921363e9f896ed4783cd019472375e5a7bd7f2b5eadf81391bb1744 919d07c7f31c1b772831ec3cce168c6badd157b22e106c9042a8c33d84093eb4
 A config/mgmt.php
 A database/migrations/2026_12_07_000010_create_mgmt_device_tokens_table.php
@@ -82,20 +94,41 @@ A database/migrations/2026_12_07_000030_create_mgmt_telemetry_tables.php
 A database/migrations/2026_12_07_000040_create_mgmt_library_tables.php
 A database/migrations/2026_12_07_000050_create_mgmt_alert_tables.php
 A database/migrations/2026_12_07_000060_create_mgmt_settings_tables.php
+A database/migrations/2026_12_07_200010_gia_tenant_tenants.php
+A database/migrations/2026_12_07_200020_gia_tenant_device_groups.php
+A database/migrations/2026_12_07_200030_gia_tenant_user_groups.php
+A database/migrations/2026_12_07_200040_gia_tenant_admins.php
+A lang/de/gia_tenants.php
 A lang/de/mgmt.php
+A lang/en/gia_tenants.php
 A lang/en/mgmt.php
+A lang/es/gia_tenants.php
 A lang/es/mgmt.php
+A lang/fr/gia_tenants.php
 A lang/fr/mgmt.php
+A lang/hu/gia_tenants.php
 A lang/hu/mgmt.php
+A lang/it/gia_tenants.php
 A lang/it/mgmt.php
+A lang/nl/gia_tenants.php
 A lang/nl/mgmt.php
+A lang/pl/gia_tenants.php
 A lang/pl/mgmt.php
+A lang/pt_BR/gia_tenants.php
 A lang/pt_BR/mgmt.php
+A lang/ru/gia_tenants.php
 A lang/ru/mgmt.php
+A lang/sk/gia_tenants.php
 A lang/sk/mgmt.php
+A lang/zh_CN/gia_tenants.php
 A lang/zh_CN/mgmt.php
+A resources/views/gia-tenants/index.blade.php
+A resources/views/gia-tenants/my-tenant.blade.php
+A resources/views/gia-tenants/partials/admin-nav.blade.php
+A resources/views/gia-tenants/partials/badge.blade.php
 M resources/views/livewire/device-detail.blade.php 2e53c81bf1121f576439edcd6508b6c80732b643f1ffafc11e4ffe48e575580a c3212b9dfec8b738d2edbc5ddcb5c63bceedbaa45c93cba971d8b12c3fc6c3c4
 M resources/views/livewire/device-list.blade.php c897f34babd8181812ee2ee6b5ae482e3ddf4d0de98d1e1f14a9dfa37b7f0aca bf3be967501afce0ba1f69e9d06b5a00143c36ec33f05c9274e8d1fd3e8250f4
+A resources/views/livewire/gia-tenants.blade.php
 A resources/views/livewire/mgmt/alerts.blade.php
 A resources/views/livewire/mgmt/device-manage.blade.php
 A resources/views/livewire/mgmt/fleet-actions.blade.php
@@ -123,6 +156,7 @@ A resources/views/mgmt/partials/nav.blade.php
 A resources/views/mgmt/partials/permission-table.blade.php
 A resources/views/mgmt/scripts.blade.php
 A resources/views/mgmt/settings.blade.php
+A routes/gia-tenants.php
 A routes/mgmt.php
 MIGRATION database/migrations/2026_12_07_000010_create_mgmt_device_tokens_table.php
 MIGRATION database/migrations/2026_12_07_000020_create_mgmt_jobs_tables.php
@@ -130,3 +164,7 @@ MIGRATION database/migrations/2026_12_07_000030_create_mgmt_telemetry_tables.php
 MIGRATION database/migrations/2026_12_07_000040_create_mgmt_library_tables.php
 MIGRATION database/migrations/2026_12_07_000050_create_mgmt_alert_tables.php
 MIGRATION database/migrations/2026_12_07_000060_create_mgmt_settings_tables.php
+MIGRATION database/migrations/2026_12_07_200010_gia_tenant_tenants.php
+MIGRATION database/migrations/2026_12_07_200020_gia_tenant_device_groups.php
+MIGRATION database/migrations/2026_12_07_200030_gia_tenant_user_groups.php
+MIGRATION database/migrations/2026_12_07_200040_gia_tenant_admins.php
