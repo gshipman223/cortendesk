@@ -21,7 +21,7 @@ Not edited, by design:
 - Roles and permission matrix: management permissions are a separate table (`mgmt_role_permissions`), edited on `/mgmt/settings`.
 - The layouts, sidebar, topbar, about modal, auth, webclient, share, downloads views, and `lang/en/{nav,common,...}`. See OVERLAY-CHANGES.md.
 
-Multi-tenancy (`gia-tenants`) adds no other upstream edit. Its provider is registered from `MgmtServiceProvider::register()`, so `bootstrap/providers.php` stays byte-identical to production's. Its UI is added through view composers on `layouts.app`/`webclient` and the layout's `scripts` stack.
+Multi-tenancy (`gia-tenants`) adds no other upstream edit. Phases 2-3 (sub-groups, tenant custom roles) add **none**: `User.php` is byte-identical to phase 1, and role holders reach the same three hooks through `TenantContext` (docs/gia/TENANTS.md, "Phase 3"). Its provider is registered from `MgmtServiceProvider::register()`, so `bootstrap/providers.php` stays byte-identical to production's. Its UI is added through view composers on `layouts.app`/`webclient` and the layout's `scripts` stack.
 
 To re-check against a new upstream tag, diff these five files and re-apply
 the hunks above. `gia/deploy/build-manifest.sh` regenerates the hashes.
