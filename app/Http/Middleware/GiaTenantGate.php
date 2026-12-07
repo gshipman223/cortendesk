@@ -1,10 +1,11 @@
 <?php
 
-// Modified by GIA Consulting: GIA RD multi-tenancy (client admins), phase 1.
+// Modified by GIA Consulting: GIA RD multi-tenancy (client admins), phase 1; sub-groups (phase 2), tenant roles (phase 3).
 
 namespace App\Http\Middleware;
 
 use App\Models\ApiToken;
+use App\Services\Mgmt\Access;
 use App\Services\Tenants\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
@@ -23,6 +24,10 @@ use Symfony\Component\HttpFoundation\Response;
  *    ROUTES. Anything else, including every route added in future, is 403.
  *  - api: the automation API (/api/v1, bearer api_tokens) refuses tokens owned
  *    by a client admin outright: those controllers have no tenant scoping.
+ *
+ * Phase 3: a tenant-role holder gets the SAME allowlist, further restricted
+ * by its role (ROLE_ROUTES: the area each route needs; CLIENT_ADMIN_ONLY:
+ * never). Its API tokens are refused like a client admin's.
  *
  * Super-admins and ordinary users pass straight through.
  */
@@ -48,8 +53,28 @@ class GiaTenantGate
         // remote management: jobs, read-only libraries, file push/pull for tenant devices
         'mgmt.jobs', 'mgmt.packages', 'mgmt.scripts', 'mgmt.jobs.csv', 'mgmt.files.download',
         'mgmt.uploads.start', 'mgmt.uploads.chunk',
-        // the client admin's own tenant summary
-        'gia.my-tenant',
+        // the client admin's own tenant summary, sub-group tree (phase 2), tenant roles (phase 3)
+        'gia.my-tenant', 'gia.tenant-groups', 'gia.tenant-roles',
+    ];
+
+    /** Routes a tenant-role holder never reaches, whatever its role. */
+    public const CLIENT_ADMIN_ONLY = ['gia.tenant-roles'];
+
+    /**
+     * Phase 3: the console area and level a role holder needs per route
+     * (its clamped role). `mgmt` = any remote-management level (Mgmt\Access,
+     * role-capped). Routes not listed: the holder's own account and shell.
+     */
+    public const ROLE_ROUTES = [
+        'devices' => ['device', 'r'], 'devices.show' => ['device', 'r'],
+        'users' => ['user', 'r'], 'users.show' => ['user', 'r'],
+        'address-books' => ['address_book', 'r'],
+        'groups' => ['group', 'r'], 'gia.tenant-groups' => ['group', 'r'],
+        'logs.connections' => ['audit', 'r'], 'logs.file-transfers' => ['audit', 'r'], 'logs.alarms' => ['audit', 'r'],
+        'logs.logins' => ['audit', 'rw'], 'logs.console' => ['audit', 'rw'],
+        'webclient' => ['device', 'r'], 'webclient.address-book-password' => ['device', 'r'],
+        'mgmt.jobs' => ['mgmt', ''], 'mgmt.packages' => ['mgmt', ''], 'mgmt.scripts' => ['mgmt', ''], 'mgmt.jobs.csv' => ['mgmt', ''],
+        'mgmt.files.download' => ['mgmt', ''], 'mgmt.uploads.start' => ['mgmt', ''], 'mgmt.uploads.chunk' => ['mgmt', ''],
     ];
 
     /** Unnamed web routes on the allowlist, by URI. */
@@ -76,18 +101,24 @@ class GiaTenantGate
         }
 
         $user = $request->user();
-        $tenantId = $ctx->adminTenantId($user);
-        if ($tenantId === null || ! $user->is_active) {
+        if ($user === null || ! $user->is_active || ! $ctx->activateFor($user)) {
             return $next($request);
         }
-
-        $ctx->activate($user, $tenantId);
 
         $name = (string) $route?->getName();
         $allowed = $name !== ''
             ? in_array($name, self::ROUTES, true)
             : in_array(ltrim($route?->uri() ?? '', '/'), self::PATHS, true);
         abort_unless($allowed, 403, __('gia_tenants.denied'));
+
+        if ($ctx->isRoleHolder()) {
+            abort_if(in_array($name, self::CLIENT_ADMIN_ONLY, true), 403, __('gia_tenants.denied'));
+            if (isset(self::ROLE_ROUTES[$name])) {
+                [$area, $level] = self::ROLE_ROUTES[$name];
+                $ok = $area === 'mgmt' ? Access::any($user) : $ctx->allows($area, $level);
+                abort_unless($ok, 403, __('gia_tenants.denied'));
+            }
+        }
 
         $this->checkRouteArguments($name, $request, $ctx);
 
@@ -136,6 +167,10 @@ class GiaTenantGate
             if (DB::table('gia_tenants')->where($col, (int) $m[2])->exists()) {
                 abort(response()->json(['code' => 409, 'data' => null, 'message' => __('gia_tenants.root_group_locked')], 409));
             }
+            // Phase 3: a device group scoping a tenant-role assignment is not deleted from under its holders.
+            if ($m[1] === 'device-groups' && rescue(fn () => DB::table('gia_tenant_role_users')->where('scope_device_group_id', (int) $m[2])->exists(), false, false)) {
+                abort(response()->json(['code' => 409, 'data' => null, 'message' => __('gia_tenants.err_scope_in_use')], 409));
+            }
         }
     }
 
@@ -146,8 +181,8 @@ class GiaTenantGate
             return;
         }
         $token = ApiToken::query()->where('token_hash', hash('sha256', $plain))->first();
-        if ($token !== null && $ctx->adminTenantId($token->user) !== null) {
-            abort(response()->json(['code' => 403, 'data' => null, 'message' => 'API tokens are not available to client admins.'], 403));
+        if ($token !== null && $ctx->principalTenantId($token->user) !== null) {
+            abort(response()->json(['code' => 403, 'data' => null, 'message' => 'API tokens are not available to client admins or tenant-role holders.'], 403));
         }
     }
 }

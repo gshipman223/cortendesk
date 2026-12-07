@@ -18,4 +18,19 @@ Route::middleware(['web', 'auth'])->group(function () {
 
         return view('gia-tenants.my-tenant', ['tenant' => $ctx->tenant(), 'counts' => TenantManager::counts($ctx->tenant())]);
     })->name('gia.my-tenant');
+
+    // Phase 2: the tenant's sub-group tree (client admins; role holders with `group` view).
+    Route::get('/my-tenant/groups', function () {
+        $ctx = TenantContext::get();
+        abort_unless($ctx->active() && $ctx->allows('group', 'r'), 404);
+
+        return view('gia-tenants.groups');
+    })->name('gia.tenant-groups');
+
+    // Phase 3: tenant custom roles (client admins only).
+    Route::get('/my-tenant/roles', function () {
+        abort_unless(TenantContext::get()->isClientAdminSession(), 404);
+
+        return view('gia-tenants.roles');
+    })->name('gia.tenant-roles');
 });

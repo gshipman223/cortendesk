@@ -44,6 +44,7 @@
                     <td class="text-end text-nowrap">
                         <a href="#" class="rd-iconbtn" wire:click.prevent="startRename({{ $t->id }})" title="{{ __('gia_tenants.rename') }}"><i class="ri-pencil-line"></i></a>
                         <a href="#" class="rd-iconbtn" wire:click.prevent="startAppoint({{ $t->id }})" title="{{ __('gia_tenants.appoint') }}"><i class="ri-user-add-line"></i></a>
+                        <a href="#" class="rd-iconbtn {{ $treeFor === $t->id ? 'text-primary' : '' }}" wire:click.prevent="showTree({{ $t->id }})" title="{{ __('gia_tenants.show_tree') }}"><i class="ri-node-tree"></i></a>
                     </td>
                 </tr>
             @empty
@@ -52,6 +53,28 @@
             </tbody></table></div>
         <div class="card-body fs-13 text-muted">{{ __('gia_tenants.membership_hint') }}</div>
     </div>
+
+    @if ($treeTenant)
+        <div class="card" wire:key="tree-{{ $treeTenant->id }}">
+            <div class="rd-toolbar"><div class="me-auto"><h5 class="mb-0">{{ __('gia_tenants.tree_title', ['tenant' => $treeTenant->name]) }}</h5>
+                <span class="fs-13 text-muted">{{ __('gia_tenants.tree_admin_hint', ['roles' => $roleCounts[$treeTenant->id] ?? 0]) }}</span></div></div>
+            <div class="card-body"><div class="row g-3">
+                @foreach (['device' => __('groups.device_groups'), 'user' => __('groups.user_groups')] as $kind => $label)
+                    <div class="col-md-6">
+                        <h6>{{ $label }}</h6>
+                        <ul class="list-unstyled mb-0">
+                            @foreach ($trees[$kind] as $g)
+                                <li style="padding-left:{{ $g['depth'] * 1.25 }}rem">
+                                    <i class="{{ $g['root'] ? 'ri-building-line text-primary' : 'ri-corner-down-right-line text-muted' }} me-1"></i>{{ $g['name'] }}
+                                    <span class="badge bg-secondary-subtle text-secondary ms-1">{{ $g['count'] }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endforeach
+            </div></div>
+        </div>
+    @endif
 
     @if ($appointFor)
         <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" style="background: rgba(0,0,0,.6);" wire:keydown.escape="cancel">

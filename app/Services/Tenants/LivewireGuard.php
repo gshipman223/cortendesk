@@ -1,6 +1,6 @@
 <?php
 
-// Modified by GIA Consulting: GIA RD multi-tenancy (client admins), phase 1.
+// Modified by GIA Consulting: GIA RD multi-tenancy (client admins), phase 1; groups (phase 2), role holders (phase 3).
 
 namespace App\Services\Tenants;
 
@@ -62,7 +62,15 @@ final class LivewireGuard
             'openAssign', 'saveAssign', 'closeAssign', 'closeModal',
         ], ['editing', 'assignUserId', 'is_admin', 'role_id']],
         Livewire\UserDetail::class => [[], ['userId']],
-        Livewire\GroupList::class => [['setTab', 'closeModal'], ['editing']],
+        // Phase 2: create/edit/save/delete, routed through TenantGroups by TenantPolicy.
+        Livewire\GroupList::class => [['setTab', 'closeModal', 'create', 'edit', 'save', 'deleteGroup'], ['editing', 'modalType']],
+        Livewire\GiaTenantGroups::class => [[
+            'setTab', 'closeForm', 'startCreate', 'startRename', 'startMove', 'startMoveDevice', 'startMoveUser', 'submit', 'deleteGroup',
+        ], []],
+        // Phase 3: client admins only (CLIENT_ADMIN_ONLY).
+        Livewire\GiaTenantRoles::class => [[
+            'startCreate', 'startEdit', 'saveRole', 'deleteRole', 'startAssign', 'saveAssign', 'unassign', 'closeForm',
+        ], []],
         Livewire\AddressBookManager::class => [[
             'setTab', 'selectBook', 'closeModal', 'openNewBook', 'openRenameBook', 'openAddTag', 'openAddEntry', 'openEditEntry',
             'openAddRule', 'createBook', 'renameBook', 'deleteBook', 'addTag', 'deleteTag', 'saveEntry', 'deleteEntry', 'addRule',
@@ -86,6 +94,35 @@ final class LivewireGuard
         Livewire\Mgmt\Jobs::class => [[], []],
         Livewire\Mgmt\Packages::class => [['openDeploy', 'closeDeploy', 'deploy', 'confirmStepUp', 'cancelStepUp'], []],
         Livewire\Mgmt\Scripts::class => [['view'], []],
+    ];
+
+    /** Components a tenant-role holder may never use, whatever its role. */
+    public const CLIENT_ADMIN_ONLY = [Livewire\GiaTenantRoles::class];
+
+    /**
+     * Phase 3: the console area (and level to mount) a role holder needs for
+     * a component, and the methods that only read. Every other allowlisted
+     * method of the component needs the area at rw. Components not listed
+     * are the holder's own account, or remote management (Mgmt\Access is
+     * role-capped there).
+     *
+     * @var array<class-string,array{0: string, 1: string, 2: array<int,string>}>
+     */
+    public const ROLE_AREAS = [
+        Livewire\DeviceList::class => ['device', 'r', ['sortBy', 'selectSort', 'resetColumns', 'filterByChip', 'openPending', 'resetFilters',
+            'clearSelection', 'selectPage', 'setIncomingOnly', 'exportCsv', 'closeModal', 'cancelDelete', 'closeGroupPicker', 'closeAbPicker']],
+        Livewire\DeviceDetail::class => ['device', 'r', ['setTab', 'closeModal', 'cancelDelete', 'cancelNote', 'closeAbPicker']],
+        Livewire\DeviceShares::class => ['device', 'r', ['cancelCreate', 'dismissLink']],
+        Livewire\UserList::class => ['user', 'r', ['resetFilters', 'closeModal', 'closeAssign']],
+        Livewire\UserDetail::class => ['user', 'r', []],
+        Livewire\GroupList::class => ['group', 'r', ['setTab', 'closeModal']],
+        Livewire\GiaTenantGroups::class => ['group', 'r', ['setTab', 'closeForm']],
+        Livewire\AddressBookManager::class => ['address_book', 'r', ['setTab', 'selectBook', 'closeModal']],
+        Livewire\ConnectionLog::class => ['audit', 'r', ['resetFilters', 'export']],
+        Livewire\FileTransferLog::class => ['audit', 'r', ['resetFilters', 'export']],
+        Livewire\AlarmLogList::class => ['audit', 'r', ['resetFilters', 'export']],
+        Livewire\LoginLogList::class => ['audit', 'rw', ['resetFilters', 'export']],
+        Livewire\ConsoleAuditList::class => ['audit', 'rw', ['resetFilters', 'export']],
     ];
 
     public static function register(): void
@@ -133,7 +170,7 @@ final class LivewireGuard
             }
         });
 
-        \Livewire\before('call', function ($component, $method, $params) {
+        \Livewire\before('call', function ($component, $method, $params, $componentContext = null, $returnEarly = null) {
             if (! TenantContext::get()->active()) {
                 return;
             }
@@ -153,7 +190,8 @@ final class LivewireGuard
             if (! in_array($method, self::COMPONENTS[$class][0], true)) {
                 self::deny();
             }
-            TenantPolicy::beforeCall($component, (string) $method, (array) $params);
+            self::roleAllowsMethod($class, (string) $method);
+            TenantPolicy::beforeCall($component, (string) $method, (array) $params, $returnEarly);
         });
     }
 
@@ -175,6 +213,27 @@ final class LivewireGuard
     {
         if ($class === null || ! array_key_exists($class, self::COMPONENTS)) {
             self::deny();
+        }
+        $ctx = TenantContext::get();
+        if ($ctx->isRoleHolder()) {
+            in_array($class, self::CLIENT_ADMIN_ONLY, true) && self::deny();
+            if (isset(self::ROLE_AREAS[$class])) {
+                [$area, $level] = self::ROLE_AREAS[$class];
+                $ctx->allows($area, $level) || self::deny();
+            }
+        }
+    }
+
+    /** A role holder calling a writing method needs the component's area at rw. */
+    private static function roleAllowsMethod(string $class, string $method): void
+    {
+        $ctx = TenantContext::get();
+        if (! $ctx->isRoleHolder() || ! isset(self::ROLE_AREAS[$class])) {
+            return;
+        }
+        [$area, , $reads] = self::ROLE_AREAS[$class];
+        if (! in_array($method, $reads, true)) {
+            $ctx->allows($area, 'rw') || self::deny();
         }
     }
 

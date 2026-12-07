@@ -123,10 +123,11 @@ it('refuses global-library writes but allows read-only library use', function ()
     LW::test(Livewire\Mgmt\Scripts::class)->call('delete', 1)->assertForbidden();
     LW::test(Livewire\Mgmt\Jobs::class)->assertOk()->call('openSchedule')->assertForbidden();
     LW::test(Livewire\Mgmt\Jobs::class)->call('saveSchedule')->assertForbidden();
-    LW::test(Livewire\GroupList::class)->assertOk()->call('create', 'devices')->assertForbidden();
-    LW::test(Livewire\GroupList::class)->call('save')->assertForbidden();
-    LW::test(Livewire\GroupList::class)->call('deleteGroup', 'devices', $w->dgA2->id)->assertForbidden();
-    LW::test(Livewire\GroupList::class)->call('edit', 'devices', $w->dgA2->id)->assertForbidden();
+    // Phase 2 made tenant groups writable (see SubGroupTest); foreign and untenanted groups stay out of reach.
+    LW::test(Livewire\GroupList::class)->call('deleteGroup', 'devices', $w->dgB->id)->assertNotFound();
+    LW::test(Livewire\GroupList::class)->call('deleteGroup', 'devices', $w->dgX->id)->assertNotFound();
+    LW::test(Livewire\GroupList::class)->call('edit', 'devices', $w->dgB->id)->assertNotFound();
+    expect(\App\Models\DeviceGroup::withoutGlobalScopes()->whereKey([$w->dgB->id, $w->dgX->id])->count())->toBe(2);
 
     // Package upload over HTTP: file pushes only.
     $this->actingAs($w->caA)->postJson(route('mgmt.uploads.start'), ['purpose' => 'package', 'filename' => 'x.msi', 'size' => 10])->assertForbidden();

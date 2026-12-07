@@ -1,6 +1,6 @@
 <?php
 
-// Modified by GIA Consulting: GIA RD multi-tenancy (client admins), phase 1.
+// Modified by GIA Consulting: GIA RD multi-tenancy (client admins), phase 1; tenant trees (phase 2).
 
 namespace App\Livewire;
 
@@ -41,6 +41,9 @@ class GiaTenants extends Component
     public string $nuEmail = '';
 
     public string $nuPassword = '';
+
+    /** Phase 2: the tenant whose sub-group trees are shown (read-only for super-admins). */
+    public ?int $treeFor = null;
 
     public string $flash = '';
 
@@ -139,6 +142,12 @@ class GiaTenants extends Component
         });
     }
 
+    public function showTree(int $id): void
+    {
+        $this->authorizeAdmin();
+        $this->treeFor = $this->treeFor === $id ? null : GiaTenant::findOrFail($id)->id;
+    }
+
     public function removeAdmin(int $tenantId, int $userId): void
     {
         $by = $this->authorizeAdmin();
@@ -164,7 +173,15 @@ class GiaTenants extends Component
             ->select('gia_tenant_admins.tenant_id', 'users.id', 'users.username', 'users.name', 'users.is_active')
             ->orderBy('users.username')->get()->groupBy('tenant_id');
 
+        $treeTenant = $this->treeFor ? $tenants->firstWhere('id', $this->treeFor) : null;
+
         return view('livewire.gia-tenants', [
+            'treeTenant' => $treeTenant,
+            'trees' => $treeTenant ? [
+                'device' => \App\Services\Tenants\TenantGroups::flatTree($treeTenant, 'device'),
+                'user' => \App\Services\Tenants\TenantGroups::flatTree($treeTenant, 'user'),
+            ] : [],
+            'roleCounts' => DB::table('gia_tenant_roles')->selectRaw('tenant_id, count(*) as n')->groupBy('tenant_id')->pluck('n', 'tenant_id'),
             'tenants' => $tenants,
             'counts' => $tenants->mapWithKeys(fn (GiaTenant $t) => [$t->id => TenantManager::counts($t)]),
             'admins' => $adminRows,

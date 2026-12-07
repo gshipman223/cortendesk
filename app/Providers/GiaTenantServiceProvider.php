@@ -1,6 +1,6 @@
 <?php
 
-// Modified by GIA Consulting: GIA RD multi-tenancy (client admins), phase 1.
+// Modified by GIA Consulting: GIA RD multi-tenancy (client admins), phase 1; phases 2-3.
 
 namespace App\Providers;
 
@@ -69,6 +69,10 @@ class GiaTenantServiceProvider extends ServiceProvider
                 $col = $type === 'devices' ? 'root_device_group_id' : 'root_user_group_id';
                 if (DB::table('gia_tenants')->where($col, (int) ($params[1] ?? 0))->exists()) {
                     abort(409, __('gia_tenants.root_group_locked'));
+                }
+                // Phase 3: nor a device group that scopes a tenant-role assignment.
+                if ($type === 'devices' && DB::table('gia_tenant_role_users')->where('scope_device_group_id', (int) ($params[1] ?? 0))->exists()) {
+                    abort(409, __('gia_tenants.err_scope_in_use'));
                 }
             }
         });

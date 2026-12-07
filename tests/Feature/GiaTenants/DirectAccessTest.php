@@ -100,7 +100,7 @@ it('keeps the client admin\'s RustDesk-client view to its tenant groups', functi
         ->and($w->caA->consoleAllows('token'))->toBeFalse()
         ->and($w->caA->consoleAllows('strategy'))->toBeFalse()
         ->and($w->caA->consoleAllows('user', 'rw'))->toBeTrue()
-        ->and($w->caA->consoleAllows('group', 'rw'))->toBeFalse()
+        ->and($w->caA->consoleAllows('group', 'rw'))->toBeTrue() // phase 2: tenant-scoped group management
         ->and($w->caA->consoleLevel('device'))->toBe('rw');
     // A super-admin is never a client admin, even if a row says so.
     DB::table('gia_tenant_admins')->insert(['user_id' => $w->admin->id, 'tenant_id' => $w->ta->id, 'created_at' => now(), 'updated_at' => now()]);

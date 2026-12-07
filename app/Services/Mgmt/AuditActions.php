@@ -42,5 +42,15 @@ final class AuditActions
         'tenant.rename' => 'Tenant renamed',
         'tenant.admin-appoint' => 'Client admin appointed',
         'tenant.admin-remove' => 'Client admin removed',
+        'tenant.group-create' => 'Tenant sub-group created',
+        'tenant.group-update' => 'Tenant sub-group renamed',
+        'tenant.group-move' => 'Tenant sub-group moved',
+        'tenant.group-delete' => 'Tenant sub-group deleted',
+        'tenant.device-move' => 'Tenant device moved',
+        'tenant.user-move' => 'Tenant user moved',
+        'tenant.role-save' => 'Tenant role saved',
+        'tenant.role-delete' => 'Tenant role deleted',
+        'tenant.role-assign' => 'Tenant role assigned',
+        'tenant.role-unassign' => 'Tenant role removed',
     ];
 }

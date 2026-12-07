@@ -1,6 +1,6 @@
 <?php
 
-// Modified by GIA Consulting: GIA RD multi-tenancy (client admins), phase 1.
+// Modified by GIA Consulting: GIA RD multi-tenancy (client admins), phase 1; phase 3 role cleanup on appoint.
 
 namespace App\Services\Tenants;
 
@@ -86,6 +86,12 @@ final class TenantManager
         if ($elsewhere) {
             throw new InvalidArgumentException(__('gia_tenants.err_other_tenant'));
         }
+        // Phase 3: a client admin holds no tenant role (its own rights outrank any); drop one in THIS tenant,
+        // refuse a role of another tenant (membership must be unambiguous).
+        if (DB::table('gia_tenant_role_users')->where('user_id', $user->id)->where('tenant_id', '!=', $tenant->id)->exists()) {
+            throw new InvalidArgumentException(__('gia_tenants.err_other_tenant'));
+        }
+        DB::table('gia_tenant_role_users')->where('user_id', $user->id)->delete();
         $now = now();
         DB::table('gia_tenant_admins')->insert([
             'user_id' => $user->id, 'tenant_id' => $tenant->id, 'appointed_by' => $by->id, 'created_at' => $now, 'updated_at' => $now,

@@ -50,9 +50,11 @@ final class Access
         }
         // Client admins (docs/gia/TENANTS.md): admin level, but only ever over their
         // tenant's devices (Device scopes) and never over the global libraries
-        // (route + Livewire allowlists in App\Services\Tenants).
-        if (\App\Services\Tenants\TenantContext::isClientAdmin($user)) {
-            return 'admin';
+        // (route + Livewire allowlists in App\Services\Tenants). Tenant-role holders
+        // (phase 3): their role's level, clamped to the client admin's own at every
+        // evaluation, over their tenant (or scope subtree) devices only.
+        if (($tenantLevel = \App\Services\Tenants\TenantContext::mgmtLevelFor($user, $resource)) !== null) {
+            return $tenantLevel;
         }
         if (! $user->role_id) {
             return 'none';

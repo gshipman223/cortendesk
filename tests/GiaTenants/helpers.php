@@ -111,9 +111,32 @@ function giaActAs(User $user): void
     test()->actingAs($user);
     $ctx = TenantContext::get();
     $ctx->deactivate();
-    if (($tid = $ctx->adminTenantId($user)) !== null) {
-        $ctx->activate($user, $tid);
-    }
+    \App\Services\Mgmt\Access::flush();
+    $ctx->activateFor($user); // client admin, or (phase 3) tenant-role holder
+}
+
+/**
+ * Phase 3: as tenant A's client admin, create a role and assign it to $holder
+ * (optionally scoped). Leaves no context active.
+ *
+ * @param  array<string,string>  $console
+ * @param  array<string,string>  $mgmt
+ */
+function giaRoleFor(object $w, User $holder, string $name, array $console, array $mgmt = [], ?int $scope = null): int
+{
+    giaActAs($w->caA);
+    $id = \App\Services\Tenants\TenantRoles::save(null, $name, null, $console, $mgmt);
+    \App\Services\Tenants\TenantRoles::assign((int) $holder->id, $id, $scope);
+    TenantContext::get()->deactivate();
+    \App\Services\Mgmt\Access::flush();
+
+    return $id;
+}
+
+/** The component snapshot returned by a /livewire/update round-trip. */
+function giaNext(TestResponse $response): array
+{
+    return json_decode((string) $response->json('components.0.snapshot'), true);
 }
 
 /** Run test bookkeeping/assertions outside any client-admin context. */
