@@ -12,7 +12,7 @@ namespace App\Services\Mgmt;
  */
 final class AuditActions
 {
-    public const AREA = ['mgmt' => 'Remote management'];
+    public const AREA = ['mgmt' => 'Remote management', 'tenant' => 'Tenants'];
 
     public const ACTIONS = [
         'mgmt.job.create' => 'Management job created',
@@ -37,5 +37,20 @@ final class AuditActions
         'mgmt.schedule.delete' => 'Scheduled job deleted',
         'mgmt.schedule.run' => 'Scheduled job run',
         'mgmt.schedule.skip' => 'Scheduled job skipped',
+        // GIA RD multi-tenancy (docs/gia/TENANTS.md)
+        'tenant.create' => 'Tenant created',
+        'tenant.rename' => 'Tenant renamed',
+        'tenant.admin-appoint' => 'Client admin appointed',
+        'tenant.admin-remove' => 'Client admin removed',
+        'tenant.group-create' => 'Tenant sub-group created',
+        'tenant.group-update' => 'Tenant sub-group renamed',
+        'tenant.group-move' => 'Tenant sub-group moved',
+        'tenant.group-delete' => 'Tenant sub-group deleted',
+        'tenant.device-move' => 'Tenant device moved',
+        'tenant.user-move' => 'Tenant user moved',
+        'tenant.role-save' => 'Tenant role saved',
+        'tenant.role-delete' => 'Tenant role deleted',
+        'tenant.role-assign' => 'Tenant role assigned',
+        'tenant.role-unassign' => 'Tenant role removed',
     ];
 }
