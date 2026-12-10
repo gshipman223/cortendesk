@@ -27,10 +27,20 @@ class FileHealthProbeLimiter implements HealthProbeLimiter
                 // key with a fresh TTL on every probe slid the window forward,
                 // so a probe every 30 s never let it expire and the counter
                 // walked up to the limit (issue #74).
-                $store->add($key, 0, now()->addMinute());
-                $attempts = (int) $store->increment($key);
+                // GIA RD 11 Dec 2026: keep the window start inside the value.
+                // Laravel 13.42 FileStore::increment() on a missing key (race or
+                // failed non-blocking add) rewrote the expiry as 0 = forever, so
+                // the one-minute window never reset and /health/live stuck on 429.
+                // Here an old-format integer or missing value simply starts a new window.
+                $now = time();
+                $bucket = $store->get($key);
+                if (! is_array($bucket) || ($now - (int) ($bucket['start'] ?? 0)) >= 60) {
+                    $bucket = ['start' => $now, 'count' => 0];
+                }
+                $bucket['count'] = (int) $bucket['count'] + 1;
+                $store->put($key, $bucket, 120);
 
-                return ['allowed' => $attempts <= max(1, $maximumAttempts)];
+                return ['allowed' => $bucket['count'] <= max(1, $maximumAttempts)];
             });
 
             return $result['allowed'];
