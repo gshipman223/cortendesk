@@ -87,6 +87,14 @@ return [
     ],
 
     /*
+    | Local OS account actions (super-admins). Counted per user and per device.
+    */
+    'local_accounts' => [
+        'per_user_per_minute' => (int) env('MGMT_LA_PER_USER', 20),
+        'per_device_per_minute' => (int) env('MGMT_LA_PER_DEVICE', 30),
+    ],
+
+    /*
     | Mail. Alerts go through the console's own SMTP settings (Settings →
     | Email) when they are switched on, otherwise NOT sent unless
     | MGMT_MAIL_ENV_FALLBACK=true (then the .env mailer, log on staging). An empty from address falls back to Settings → Email.

@@ -4,6 +4,7 @@
 
 use App\Http\Controllers\Mgmt\AgentApiController;
 use App\Http\Controllers\Mgmt\ConsoleController;
+use App\Http\Controllers\Mgmt\LocalAccountController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -34,5 +35,9 @@ Route::middleware(['web', 'auth'])->prefix('mgmt')->name('mgmt.')->group(functio
     Route::post('/uploads', [ConsoleController::class, 'startUpload'])->middleware('throttle:60,1,mgmt-upload-start')->name('uploads.start');
     Route::post('/uploads/{token}', [ConsoleController::class, 'chunk'])->middleware('throttle:2000,1,mgmt-upload-chunk')->name('uploads.chunk');
     Route::get('/devices/{device}/jobs.csv', [ConsoleController::class, 'exportJobs'])->whereNumber('device')->name('jobs.csv');
+    // Local OS accounts. Not on the client-admin allowlist (403 at GiaTenantGate).
+    // Web middleware supplies the session CSRF check. The controller 403s anyone who is not a super-admin.
+    Route::post('/devices/{device}/local-accounts/refresh', [LocalAccountController::class, 'refresh'])->whereNumber('device')->name('local-accounts.refresh');
+    Route::post('/devices/{device}/local-accounts/actions', [LocalAccountController::class, 'action'])->whereNumber('device')->name('local-accounts.action');
     Route::get('/files/{file}', [ConsoleController::class, 'downloadFile'])->whereNumber('file')->name('files.download');
 });

@@ -18,7 +18,7 @@ neither, which would mean production overlays it.
 
 Not edited, by design:
 - `app/Http/Controllers/Api/SyncController.php`: `gia_mgmt` is injected by `App\Services\Mgmt\HeartbeatMiddleware`, which the provider pushes onto the `api` group.
-- Scheduler: registered from `MgmtServiceProvider::boot()` (`mgmt:tick` every minute, `mgmt:digest` daily, `mgmt:prune` 04:40).
+- Scheduler: registered from `MgmtServiceProvider::boot()` (`mgmt:tick` every minute, `mgmt:digest` daily, `mgmt:prune` 04:40, `mgmt:redact-account-secrets` every minute).
 - Roles and permission matrix: management permissions are a separate table (`mgmt_role_permissions`), edited on `/mgmt/settings`.
 - The layouts, sidebar, topbar, about modal, auth, webclient, share, downloads views, and `lang/en/{nav,common,...}`. See OVERLAY-CHANGES.md.
 
@@ -26,3 +26,16 @@ Multi-tenancy (`gia-tenants`) adds no other upstream edit. Phases 2-3 (sub-group
 
 To re-check against a new upstream tag, diff these six files and re-apply
 the hunks above. `gia/deploy/build-manifest.sh` regenerates the hashes.
+
+## Local OS accounts (December 2026)
+
+No upstream file is edited. The panel is a new Livewire component included from
+the GIA Manage tab (`resources/views/livewire/mgmt/device-manage.blade.php` and
+`app/Livewire/Mgmt/DeviceManage.php`, both already GIA files). See
+`docs/gia/LOCAL-ACCOUNTS.md`.
+
+Left byte-identical, and not overwritten by this change:
+
+- `app/Services/FileHealthProbeLimiter.php` (the separately applied health-probe hook)
+- `app/Providers/GiaEnrolServiceProvider.php` and `app/Services/GiaPresetEnrolment.php` (gia-enrol)
+- GiaRecycleReenrol is not in this tree and is not part of the deploy bundle

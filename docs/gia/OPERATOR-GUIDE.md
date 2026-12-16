@@ -209,7 +209,21 @@ variables (all have defaults in `config/mgmt.php`).
 | Page shows old code after deploy | apply.sh reloads php-fpm. If deployed by hand: `kill -USR2 $(pgrep -o php-fpm)` in the container. |
 | Every page 500 after a manual artisan command | The config cache was rebuilt without APP_KEY (plain `docker exec ... config:cache`). Run `rebuild-caches.php` as above. |
 
-## 11. Development and staging (Mac only)
+## 11. Local accounts
+
+On a Windows device, a **global administrator** (`users.is_admin`) opens the device,
+then **Manage → Local accounts**. Client admins and tenant-role users do not see the
+panel; the routes, the Livewire actions and the JSON API all answer 403.
+
+Refresh asks the agent for the local users. Each account can then be reset, cleared,
+set to never expire, enabled, disabled or unlocked, after a confirm dialog. A Microsoft
+account password is not changed from here. Disabling the only enabled administrator
+is refused. The list and the result update when the agent reports back.
+
+Passwords are not written into the job row. See `docs/gia/LOCAL-ACCOUNTS.md` for the
+delivery, redaction and the deploy re-apply.
+
+## 12. Development and staging (Mac only)
 
 - Staging: `docker compose -f gia/staging/docker-compose.yml up -d` serves `http://127.0.0.1:18480`
   (admin/changeme). Repo directories are mounted read-only; run `gia/tools/stg-reload.sh` after

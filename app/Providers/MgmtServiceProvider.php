@@ -62,6 +62,7 @@ class MgmtServiceProvider extends ServiceProvider
             $schedule->command('mgmt:digest')->dailyAt((string) config('mgmt.alerts.digest_time', '07:30'))
                 ->timezone((string) config('mgmt.alerts.timezone', 'Australia/Melbourne'));
             $schedule->command('mgmt:prune')->dailyAt('04:40');
+            $schedule->command('mgmt:redact-account-secrets')->everyMinute()->withoutOverlapping(5, $releaseOnSignals);
         });
     }
 }

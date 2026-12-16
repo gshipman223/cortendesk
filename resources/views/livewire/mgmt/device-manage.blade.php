@@ -17,10 +17,11 @@
         'network' => ['ri-router-line', __('mgmt.panel_network')],
         'scripts' => ['ri-code-s-slash-line', __('mgmt.panel_scripts')],
         'files' => ['ri-folder-transfer-line', __('mgmt.panel_files')],
+        'accounts' => ['ri-group-line', __('mgmt.panel_accounts')],
         'history' => ['ri-history-line', __('mgmt.panel_history')],
     ];
 @endphp
-<div wire:poll.10s.visible class="rd-mgmt">
+<div @if ($panel !== 'accounts') wire:poll.10s.visible @endif class="rd-mgmt">
     {{-- Banners: why actions may not work --}}
     @unless ($enabled)
         <div class="alert alert-warning py-2"><i class="ri-pause-circle-line me-1"></i>{{ __('mgmt.banner_paused_all') }}</div>
@@ -83,8 +84,15 @@
     {{-- Sub-panels --}}
     <ul class="nav nav-pills rd-mgmt-pills mb-3 flex-wrap gap-1">
         @foreach ($panels as $key => [$icon, $label])
+            @if ($key === 'accounts' && empty($superAdmin))
+                @continue
+            @endif
             <li class="nav-item">
-                <a href="#" wire:click.prevent="setPanel('{{ $key }}')" class="nav-link py-1 px-2 fs-13 {{ $panel === $key ? 'active' : '' }}"><i class="{{ $icon }} me-1"></i>{{ $label }}</a>
+                @if ($key === 'accounts' && $device->platform() !== 'windows')
+                    <a href="#" wire:click.prevent="setPanel('accounts')" class="nav-link py-1 px-2 fs-13 {{ $panel === $key ? 'active' : '' }}" title="{{ __('mgmt.la_windows_only') }}"><i class="{{ $icon }} me-1"></i>{{ $label }}</a>
+                @else
+                    <a href="#" wire:click.prevent="setPanel('{{ $key }}')" class="nav-link py-1 px-2 fs-13 {{ $panel === $key ? 'active' : '' }}"><i class="{{ $icon }} me-1"></i>{{ $label }}</a>
+                @endif
             </li>
         @endforeach
     </ul>
@@ -374,6 +382,17 @@
             </div></div></div>
         </div>
         @include('livewire.mgmt.partials.job-table', ['jobs' => \App\Models\MgmtJob::where('device_id', $device->id)->where('action', 'script.run')->latest('id')->limit(10)->get(), 'compact' => false])
+    @endif
+
+    {{-- ========================= LOCAL ACCOUNTS ======================= --}}
+    @if ($panel === 'accounts')
+        @if (empty($superAdmin))
+            <div class="alert alert-danger py-2">{{ __('mgmt.la_forbidden') }}</div>
+        @elseif ($device->platform() !== 'windows')
+            <div class="alert alert-secondary py-2"><i class="ri-windows-line me-1"></i>{{ __('mgmt.la_windows_only') }}</div>
+        @else
+            <livewire:mgmt.local-accounts :device-id="$device->id" :key="'mgmt-la-'.$device->id" />
+        @endif
     @endif
 
     {{-- ============================= FILES ============================ --}}

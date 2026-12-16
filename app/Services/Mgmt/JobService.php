@@ -12,6 +12,7 @@ use App\Models\MgmtJobReport;
 use App\Models\MgmtSetting;
 use App\Models\MgmtTelemetryLatest;
 use App\Models\User;
+use App\Services\Mgmt\LocalAccounts\LocalAccountVault;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -172,6 +173,7 @@ class JobService
             ->update(['state' => 'cancelled', 'finished_at' => now(), 'reason' => 'cancelled', 'updated_at' => now()]);
         if ($n > 0) {
             ConsoleAudit::record('mgmt.job.cancel', "cancelled {$job->action} job {$job->ulid}", 'device', $job->device?->rustdesk_id);
+            app(LocalAccountVault::class)->sweep();
         }
 
         return $n > 0;
@@ -220,7 +222,13 @@ class JobService
                 'payload' => $job->payload, 'sig' => $job->sig, 'kid' => $job->kid,
             ]);
 
-            $out[] = ['kid' => $job->kid, 'payload' => $job->payload, 'sig' => $job->sig];
+            // Password resets ship a sealed envelope built in memory. The row
+            // keeps the placeholder payload, so a stored job never holds the secret.
+            $wire = app(LocalAccountVault::class)->wireEnvelope($job, $device, $sentUuid);
+            if ($wire === false) {
+                continue;
+            }
+            $out[] = $wire ?? ['kid' => $job->kid, 'payload' => $job->payload, 'sig' => $job->sig];
         }
 
         return $out;
@@ -234,6 +242,7 @@ class JobService
      */
     public function applyReport(MgmtJob $job, array $r): bool
     {
+        $r = app(LocalAccountVault::class)->scrubReport($job, $r);
         $state = (string) $r['state'];
         $exit = isset($r['exit_code']) && is_numeric($r['exit_code']) ? (int) $r['exit_code'] : null;
 
@@ -315,6 +324,7 @@ class JobService
             }
 
             if ($terminalNow) {
+                app(LocalAccountVault::class)->completeJob((int) $job->id);
                 DB::afterCommit(fn () => app(AlertService::class)->jobFinished($job));
                 if ($job->batch_id) {
                     DB::afterCommit(fn () => $this->advanceCanary($job->batch_id));
@@ -366,6 +376,8 @@ class JobService
         $n += $scope(MgmtJob::query())->whereIn('state', MgmtJob::PROGRESS_STATES)
             ->where('expires_at', '<=', $now->copy()->subSeconds((int) config('mgmt.report_grace_seconds', 86400)))
             ->update(['state' => 'timed_out', 'reason' => 'no_report', 'finished_at' => $now, 'updated_at' => $now]);
+
+        app(LocalAccountVault::class)->sweep();
 
         return $n;
     }
