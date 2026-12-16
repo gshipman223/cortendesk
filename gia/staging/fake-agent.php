@@ -128,7 +128,7 @@ $report = function (string $job, string $st, array $extra = []) use ($base, $id,
     }
 };
 
-$run = function (array $p) use ($base, $platform, $report, $telemetry, $id, $uuid, &$state, $log): void {
+$run = function (array $p) use ($base, $platform, $report, $telemetry, $id, $uuid, &$state): void {
     $job = $p['job_id'];
     $a = $p['action'];
     $params = $p['params'] ?? [];
@@ -181,7 +181,22 @@ $run = function (array $p) use ($base, $platform, $report, $telemetry, $id, $uui
                 $report($job, 'rejected', ['reason' => 'script_hash_mismatch']);
                 break;
             }
-            $done(['exit' => 0], "fake agent: would run ".strlen($content)." bytes of {$params['interpreter']}\nOK\n");
+            if (str_contains($content, 'GIA_LA_LIST')) {
+                $done(['exit' => 0], "GIA_LA_LIST_BEGIN\n".json_encode([
+                    ['name' => 'Administrator', 'full_name' => '', 'enabled' => true, 'is_admin' => true, 'password_required' => true, 'password_last_set' => '2026-01-02T03:04:05+00:00', 'password_expires' => null, 'password_never_expires' => true, 'last_logon' => '2026-06-01T00:00:00+00:00', 'locked_out' => false, 'source' => 'Local'],
+                    ['name' => 'gavin', 'full_name' => 'Gavin', 'enabled' => true, 'is_admin' => true, 'password_required' => true, 'password_last_set' => '2026-02-02T00:00:00+00:00', 'password_expires' => '2026-08-02T00:00:00+00:00', 'password_never_expires' => false, 'last_logon' => '2026-12-01T08:30:00+00:00', 'locked_out' => false, 'source' => 'Local'],
+                    ['name' => 'Guest', 'full_name' => 'Guest', 'enabled' => false, 'is_admin' => false, 'password_required' => false, 'password_last_set' => null, 'password_expires' => null, 'password_never_expires' => true, 'last_logon' => null, 'locked_out' => false, 'source' => 'Local'],
+                    ['name' => 'localuser', 'full_name' => 'Local User', 'enabled' => true, 'is_admin' => false, 'password_required' => true, 'password_last_set' => '2026-03-03T00:00:00+00:00', 'password_expires' => null, 'password_never_expires' => true, 'last_logon' => null, 'locked_out' => true, 'source' => 'Local'],
+                    ['name' => 'msuser', 'full_name' => 'MS User', 'enabled' => true, 'is_admin' => false, 'password_required' => true, 'password_last_set' => null, 'password_expires' => null, 'password_never_expires' => false, 'last_logon' => '2026-11-11T00:00:00+00:00', 'locked_out' => false, 'source' => 'MicrosoftAccount'],
+                ])."\nGIA_LA_LIST_END\n");
+                break;
+            }
+            if (str_contains($content, 'GIA_LA_ACTION')) {
+                // Never echo the script: a reset carries the sealed secret in the file.
+                $done(['exit' => 0], "GIA_LA_OK\n");
+                break;
+            }
+            $done(['exit' => 0], 'fake agent: would run '.strlen($content)." bytes of {$params['interpreter']}\nOK\n");
             break;
         case 'software.install':
         case 'file.push':
@@ -243,6 +258,7 @@ do {
             if ($jobId !== '') {
                 $report($jobId, 'rejected', ['reason' => $verdict]);
             }
+
             continue;
         }
         $log("run {$p['action']} $jobId");

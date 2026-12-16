@@ -37,6 +37,7 @@ final class AuditActions
         'mgmt.schedule.delete' => 'Scheduled job deleted',
         'mgmt.schedule.run' => 'Scheduled job run',
         'mgmt.schedule.skip' => 'Scheduled job skipped',
+        'mgmt.local_account' => 'Local account action',
         // GIA RD multi-tenancy (docs/gia/TENANTS.md)
         'tenant.create' => 'Tenant created',
         'tenant.rename' => 'Tenant renamed',

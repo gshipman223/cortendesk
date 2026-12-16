@@ -21,10 +21,12 @@ A app/Console/Commands/MgmtDigest.php
 A app/Console/Commands/MgmtKeygen.php
 A app/Console/Commands/MgmtPrune.php
 A app/Console/Commands/MgmtPubkey.php
+A app/Console/Commands/MgmtRedactAccountSecrets.php
 A app/Console/Commands/MgmtTick.php
 A app/Console/Commands/MgmtVectors.php
 A app/Http/Controllers/Mgmt/AgentApiController.php
 A app/Http/Controllers/Mgmt/ConsoleController.php
+A app/Http/Controllers/Mgmt/LocalAccountController.php
 A app/Http/Middleware/GiaTenantGate.php
 M app/Livewire/ConsoleAuditList.php 2a91e79d6863745aca84985c37ef6ff3b79b62ffd66a3f2bbe1265f568c3e467 241939e00c5db355fb541822c0c6f1f28035010d95c2087b9f67efc71126d28e
 A app/Livewire/GiaTenantGroups.php
@@ -35,6 +37,7 @@ A app/Livewire/Mgmt/Concerns/CreatesJobs.php
 A app/Livewire/Mgmt/DeviceManage.php
 A app/Livewire/Mgmt/FleetActions.php
 A app/Livewire/Mgmt/Jobs.php
+A app/Livewire/Mgmt/LocalAccounts.php
 A app/Livewire/Mgmt/Packages.php
 A app/Livewire/Mgmt/Scripts.php
 A app/Livewire/Mgmt/Settings.php
@@ -48,6 +51,8 @@ A app/Models/MgmtFile.php
 A app/Models/MgmtJob.php
 A app/Models/MgmtJobBatch.php
 A app/Models/MgmtJobReport.php
+A app/Models/MgmtLocalAccountOp.php
+A app/Models/MgmtLocalAccountSnapshot.php
 A app/Models/MgmtPackage.php
 A app/Models/MgmtRolePermission.php
 A app/Models/MgmtSchedule.php
@@ -71,6 +76,11 @@ A app/Services/Mgmt/HeartbeatMiddleware.php
 A app/Services/Mgmt/InvalidParams.php
 A app/Services/Mgmt/JobService.php
 A app/Services/Mgmt/Labels.php
+A app/Services/Mgmt/LocalAccounts/AccountProvider.php
+A app/Services/Mgmt/LocalAccounts/ListingParser.php
+A app/Services/Mgmt/LocalAccounts/LocalAccountService.php
+A app/Services/Mgmt/LocalAccounts/LocalAccountVault.php
+A app/Services/Mgmt/LocalAccounts/WindowsAccountProvider.php
 A app/Services/Mgmt/Mail/AlertDigestMail.php
 A app/Services/Mgmt/Mail/AlertMail.php
 A app/Services/Mgmt/ManageTab.php
@@ -98,6 +108,7 @@ A database/migrations/2026_12_07_000030_create_mgmt_telemetry_tables.php
 A database/migrations/2026_12_07_000040_create_mgmt_library_tables.php
 A database/migrations/2026_12_07_000050_create_mgmt_alert_tables.php
 A database/migrations/2026_12_07_000060_create_mgmt_settings_tables.php
+A database/migrations/2026_12_07_000070_create_mgmt_local_account_tables.php
 A database/migrations/2026_12_07_200010_gia_tenant_tenants.php
 A database/migrations/2026_12_07_200020_gia_tenant_device_groups.php
 A database/migrations/2026_12_07_200030_gia_tenant_user_groups.php
@@ -143,6 +154,7 @@ A resources/views/livewire/mgmt/alerts.blade.php
 A resources/views/livewire/mgmt/device-manage.blade.php
 A resources/views/livewire/mgmt/fleet-actions.blade.php
 A resources/views/livewire/mgmt/jobs.blade.php
+A resources/views/livewire/mgmt/local-accounts.blade.php
 A resources/views/livewire/mgmt/packages.blade.php
 A resources/views/livewire/mgmt/partials/chunk-upload.blade.php
 A resources/views/livewire/mgmt/partials/job-table.blade.php
@@ -180,3 +192,4 @@ MIGRATION database/migrations/2026_12_07_200030_gia_tenant_user_groups.php
 MIGRATION database/migrations/2026_12_07_200040_gia_tenant_admins.php
 MIGRATION database/migrations/2026_12_07_200050_gia_tenant_roles.php
 MIGRATION database/migrations/2026_12_07_200060_gia_tenant_role_users.php
+MIGRATION database/migrations/2026_12_07_000070_create_mgmt_local_account_tables.php

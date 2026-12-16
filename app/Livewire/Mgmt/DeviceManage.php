@@ -16,10 +16,13 @@ use App\Models\MgmtTelemetryHistory;
 use App\Models\MgmtTelemetryLatest;
 use App\Models\MgmtUpload;
 use App\Services\Mgmt\Access;
+use App\Services\Mgmt\Actions;
 use App\Services\Mgmt\FileStore;
 use App\Services\Mgmt\JobService;
+use App\Services\Mgmt\Signer;
 use App\Services\Mgmt\TokenService;
 use App\Services\Mgmt\WakeOnLan;
+use Illuminate\Support\Carbon;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -35,7 +38,7 @@ class DeviceManage extends Component
 
     protected string $paginationTheme = 'bootstrap';
 
-    public const PANELS = ['status', 'processes', 'services', 'logs', 'software', 'network', 'scripts', 'files', 'history'];
+    public const PANELS = ['status', 'processes', 'services', 'logs', 'software', 'network', 'scripts', 'files', 'accounts', 'history'];
 
     #[Locked]
     public int $deviceId;
@@ -130,6 +133,9 @@ class DeviceManage extends Component
 
     public function setPanel(string $panel): void
     {
+        if ($panel === 'accounts' && auth()->user()?->is_admin !== true) {
+            abort(403);
+        }
         $this->panel = in_array($panel, self::PANELS, true) ? $panel : 'status';
         $this->resetPage();
     }
@@ -239,9 +245,9 @@ class DeviceManage extends Component
      * Effective pause state, from the newest agent.pause job as soon as it reports (telemetry only
      * catches up on the agent's next post) and from telemetry otherwise.
      *
-     * @return array{paused: bool, source: ?string, local: bool, by: ?string, at: ?\Illuminate\Support\Carbon, pending: ?bool}
-     *   source: 'console' (paused by a console job) | 'local' (agent kill switch) | null;
-     *   pending: the target state of an agent.pause job not yet finished, else null.
+     * @return array{paused: bool, source: ?string, local: bool, by: ?string, at: ?Carbon, pending: ?bool}
+     *                                                                                                     source: 'console' (paused by a console job) | 'local' (agent kill switch) | null;
+     *                                                                                                     pending: the target state of an agent.pause job not yet finished, else null.
      */
     public static function pauseState(Device $device, ?MgmtTelemetryLatest $t): array
     {
@@ -446,7 +452,7 @@ class DeviceManage extends Component
     {
         $ref = trim($this->uninstallRef);
         $key = match (true) {
-            (bool) preg_match(\App\Services\Mgmt\Actions::GUID_RE, $ref) => 'product_code',
+            (bool) preg_match(Actions::GUID_RE, $ref) => 'product_code',
             str_starts_with($ref, '/') && str_ends_with($ref, '.app') => 'app_path',
             in_array($this->uninstallKind, ['deb', 'rpm', 'pkg'], true) => 'pkg_id',
             default => 'uninstall_cmd',
@@ -522,8 +528,9 @@ class DeviceManage extends Component
                 'softwareAdmin' => Access::allows($user, 'software', 'admin'),
             ],
             'enabled' => JobService::enabled(),
-            'signer' => app(\App\Services\Mgmt\Signer::class)->isConfigured(),
+            'signer' => app(Signer::class)->isConfigured(),
             'webclient' => (bool) config('cortendesk.native_webclient'),
+            'superAdmin' => $user?->is_admin === true,
             'panelJob' => null,
             'pending' => false,
         ];
